@@ -1,0 +1,40 @@
+# cc牌回转寿司(3店) 统一配置文件
+# 硬件: 1 × USB转RS485 (数之路 LX08A/LX08H) -> 共用总线控制 2 台 ZDT_X42S
+
+bus:
+  port: COM10          # 按设备管理器实际 COM 口修改
+  baudrate: 115200     # ZDT_X42S 出厂默认 115200 (若改过 9600 请同步修改)
+  timeout: 0.2
+
+# ID=1: 润泽流体 42 蠕动泵 (直驱, 1 圈 = 360°)
+pump:
+  slave: 1
+  mode: 2              # Emm5.0 闭环位置模式
+  lead: 360.0          # 电机 1 圈 = 360°
+  subdivision: 16      # 16 细分 (3200 脉冲/圈)
+  step_angle: 1.8
+  pos_dir: CCW         # 正转方向 (若出液方向反了改为 CW)
+  revs_per_ml: 5.0     # 标定系数: 每 mL 电机圈数 (上机请称重标定)
+  speed: 720.0         # 滴液转速 (°/s, 720°/s = 120 RPM)
+  preflush_speed: 1080.0
+  acc: 30
+  preflush_ml: 2.0     # 预充/排空默认体积 (mL)
+  suck_back_ml: 0.1    # 防挂滴回吸体积 (mL, 0=关闭)
+  drip_wait_sec: 1.0   # 滴液后静置时间 (s)
+  max_vial_ml: 3.0     # 3mL 试剂瓶安全上限
+
+# ID=2: 10孔转盘 (DLE42 10:1 减速机, 电机 1 圈 = 转盘 36° = 1 孔)
+turntable:
+  slave: 2
+  mode: 2
+  lead: 36.0           # 10:1 减速 -> 电机 1 圈 = 转盘 36°
+  subdivision: 16
+  step_angle: 1.8
+  pos_dir: CCW
+  num_wells: 10        # 总孔位数 (1~10)
+  rinse_well: 1        # 1 号孔为润洗液存放瓶，2~10 号为样品瓶
+  offset: 0.0          # 1 号孔角度微调 (°)
+  delta_theta: 36.0    # 相邻孔夹角 (360° / 10)
+  speed: 30.0          # 转盘转速 (°/s, 平稳防洒)
+  acc: 20
+  settle_wait_sec: 0.5 # 到位稳定时间 (s)

@@ -1,0 +1,427 @@
+import { WebModbusBus, ZDTWebMotor, sleep } from './modbus.js';
+
+const STORAGE_KEY = 'sushi_web_cfg_v1';
+const defaultCfg = {
+  revsPerMl: 5.0,
+  pumpSpeed: 720,
+  preflushSpeed: 1080,
+  suckBackMl: 0.1,
+  dripWaitSec: 1.0,
+  maxVialMl: 3.0,
+  diskSpeed: 30,
+  offset: 0,
+  settleSec: 0.5,
+  initHold: 2.0,
+  rinseWait: 5.0,
+  dispenseWait: 4.0,
+};
+
+let cfg = { ...defaultCfg, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') };
+let bus = null, pump = null, turntable = null;
+let busy = false, stopFlag = false, isPro = true;
+let currentWell = 1;
+let vialFills = [0.60, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+let tasks = Array.from({ length: 9 }, (_, i) => ({
+  well: i + 2,
+  volume_ml: Number((0.5 + i * 0.25).toFixed(2)),
+  wait_sec: 0.5,
+  status: '待命',
+}));
+
+const $ = (id) => document.getElementById(id);
+
+function log(msg) {
+  const ts = new Date().toTimeString().slice(0, 8);
+  const line = `[${ts}] ${msg}`;
+  const box = $('log-box');
+  box.textContent += line + '\n';
+  box.scrollTop = box.scrollHeight;
+  $('last-log').textContent = line;
+}
+
+function setConnBadge(mode, text) {
+  const b = $('conn-badge');
+  b.className = 'conn-pill' + (mode ? ' ' + mode : '');
+  b.innerHTML = `<i class="conn-dot"></i><span>${text}</span>`;
+}
+
+function resetTelemetryUI() {
+  ['p-v', 'p-ma', 'p-deg', 'd-v', 'd-ma', 'd-deg'].forEach(id => { $(id).textContent = '--'; });
+  $('d-well').textContent = `#${String(currentWell).padStart(2, '0')}`;
+  $('p-flag').className = 'badge badge-off'; $('p-flag').textContent = '未连接';
+  $('d-flag').className = 'badge badge-off'; $('d-flag').textContent = '未连接';
+}
+
+function saveSettings() {
+  cfg.diskSpeed = Number($('d-speed').value) || 30;
+  cfg.offset = Number($('d-offset').value) || 0;
+  cfg.initHold = Number($('d-init').value) || 2.0;
+  cfg.rinseWait = Number($('d-rinse').value) || 5.0;
+  cfg.dispenseWait = Number($('d-disp').value) || 4.0;
+  cfg.revsPerMl = Number($('cal-revs').value) || 5.0;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+  log('参数已保存到浏览器本地存储。');
+}
+
+function hydrateInputs() {
+  $('d-init').value = cfg.initHold;
+  $('d-rinse').value = cfg.rinseWait;
+  $('d-disp').value = cfg.dispenseWait;
+  $('d-speed').value = cfg.diskSpeed;
+  $('d-offset').value = cfg.offset;
+  $('cal-revs').value = cfg.revsPerMl;
+  if (!WebModbusBus.isSupported()) {
+    const tip = $('browser-tip');
+    tip.classList.remove('hidden');
+    tip.textContent = '提示：当前浏览器不支持 Web Serial API（实机串口需使用桌面版 Chrome / Edge 并通过 HTTPS 或 localhost 打开）。您仍可勾选「模拟演示」体验全部功能。';
+  }
+}
+
+function wellToAngle(w) {
+  if (w < 1 || w > 10) throw new Error(`孔号 ${w} 超出范围 (1~10)`);
+  return cfg.offset + (w - 1) * 36;
+}
+
+function validateVol(v) {
+  const n = Number(v);
+  if (Number.isNaN(n) || n < 0 || n > cfg.maxVialMl) {
+    throw new Error(`滴液体积 ${v} mL 超出安全范围 (0 ~ ${cfg.maxVialMl} mL)`);
+  }
+  return n;
+}
+
+// ---- Render Interactive 10-Well SVG Turntable with Degree Ring & Fill Level ----
+function renderDiskSvg() {
+  const svg = $('disk-svg');
+  const rotRad = ((currentWell - 1) * 36 * Math.PI) / 180;
+  const R = 138, orbit = 96;
+  let ticks = '';
+  for (let i = 0; i < 10; i++) {
+    const ta = -Math.PI / 2 + (i * Math.PI * 2) / 10;
+    const x1 = Math.cos(ta) * (R + 4), y1 = Math.sin(ta) * (R + 4);
+    const x2 = Math.cos(ta) * (R + 11), y2 = Math.sin(ta) * (R + 11);
+    ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="rgba(148,163,184,0.45)" stroke-width="1.5"/>`;
+  }
+
+  let html = `
+    <defs>
+      <radialGradient id="diskGrad" cx="45%" cy="35%" r="65%">
+        <stop offset="0%" stop-color="#334155"/>
+        <stop offset="100%" stop-color="#111827"/>
+      </radialGradient>
+    </defs>
+    ${ticks}
+    <polygon points="-10,-158 10,-158 0,-142" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1"/>
+    <text x="0" y="-170" text-anchor="middle" fill="#7dd3fc" font-size="11.5" font-weight="700">▼ 滴液嘴 (0° 基准)</text>
+    <circle cx="0" cy="0" r="${R}" fill="url(#diskGrad)" stroke="#64748b" stroke-width="2.5"/>
+    <circle cx="0" cy="0" r="${orbit}" fill="none" stroke="rgba(148,163,184,0.16)" stroke-dasharray="4 4"/>
+    <circle cx="0" cy="0" r="28" fill="#0b1120" stroke="#475569" stroke-width="2"/>
+    <text x="0" y="-2" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700" font-family="Consolas">#${String(currentWell).padStart(2, '0')}</text>
+    <text x="0" y="13" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="Consolas">${wellToAngle(currentWell).toFixed(0)}°</text>
+  `;
+
+  for (let i = 0; i < 10; i++) {
+    const w = i + 1;
+    const a = -Math.PI / 2 + (i * Math.PI * 2) / 10 - rotRad;
+    const x = Math.cos(a) * orbit, y = Math.sin(a) * orbit;
+    const r = w === 1 ? 24 : 20;
+    const isAct = w === currentWell;
+    const fillPct = Math.min(1, Math.max(0, vialFills[i] || 0));
+    const baseFill = w === 1 ? '#78350f' : '#090e1a';
+    const liqR = fillPct > 0.02 ? Math.max(5, (r - 3) * Math.sqrt(fillPct)) : 0;
+    const liqColor = w === 1 ? 'rgba(245,158,11,0.65)' : 'rgba(56,189,248,0.68)';
+    const stroke = isAct ? '#38bdf8' : (w === 1 ? '#f59e0b' : '#475569');
+    const sw = isAct ? 3.5 : 1.6;
+    html += `
+      <g class="well-node" onclick="window.moveWell(${w})">
+        <title>孔位 #${w} (${((w - 1) * 36).toFixed(0)}°) · 点击直接旋转定位</title>
+        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${baseFill}" stroke="${stroke}" stroke-width="${sw}"/>
+        ${liqR > 0 ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${liqR.toFixed(1)}" fill="${liqColor}"/>` : ''}
+        <text x="${x.toFixed(1)}" y="${(y + (w === 1 ? -2 : 4)).toFixed(1)}" text-anchor="middle" fill="#f8fafc" font-size="${w === 1 ? 10.5 : 12}" font-weight="700">${w}</text>
+        ${w === 1 ? `<text x="${x.toFixed(1)}" y="${(y + 10).toFixed(1)}" text-anchor="middle" fill="#fde68a" font-size="8.5" font-weight="600">润洗</text>` : ''}
+      </g>
+    `;
+  }
+  svg.innerHTML = html;
+  $('cur-well-badge').textContent = `当前 #${String(currentWell).padStart(2, '0')} · ${wellToAngle(currentWell).toFixed(1)}°`;
+  $('d-well').textContent = `#${String(currentWell).padStart(2, '0')}`;
+}
+
+function renderBatchTable() {
+  const tbody = $('batch-tbody');
+  tbody.innerHTML = tasks.map((t, i) => `
+    <tr>
+      <td><strong>#${String(t.well).padStart(2, '0')} 样品瓶</strong></td>
+      <td style="font-family:Consolas;color:var(--muted);">${((t.well - 1) * 36).toFixed(1)}°</td>
+      <td><input type="number" step="0.1" min="0" max="3" value="${t.volume_ml}" style="width:92px;" onchange="window._setTask(${i},'volume_ml',this.value)"/></td>
+      <td><input type="number" step="0.1" min="0" value="${t.wait_sec}" style="width:82px;" onchange="window._setTask(${i},'wait_sec',this.value)"/></td>
+      <td id="tsk-st-${i}" style="font-weight:600;color:${t.status.includes('✓') ? '#4ade80' : (t.status.includes('注液') ? '#38bdf8' : '#94a3b8')};">${t.status}</td>
+    </tr>
+  `).join('');
+}
+
+window._setTask = (idx, field, val) => { tasks[idx][field] = Number(val) || 0; };
+
+window.setEdition = (pro) => {
+  isPro = Boolean(pro);
+  $('ed-pro').classList.toggle('active', isPro);
+  $('ed-lite').classList.toggle('active', !isPro);
+  document.querySelectorAll('.pro-only').forEach(el => el.classList.toggle('hidden', !isPro));
+  if (!isPro) window.switchTab('dash');
+};
+
+window.switchTab = (name) => {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + name));
+  if (name === 'sim3d') {
+    const iframe = $('sim-iframe');
+    if (!iframe.src) iframe.src = './sim3d.html';
+  }
+};
+
+window.toggleConnect = async () => {
+  if (bus && bus.connected) {
+    await bus.disconnect();
+    bus = pump = turntable = null;
+    $('btn-connect').textContent = '🔌 连接总线';
+    $('btn-connect').className = 'btn-blue';
+    setConnBadge('', '未连接');
+    resetTelemetryUI();
+    log('已断开连接。');
+    return;
+  }
+  try {
+    const baudrate = Number($('baud-select').value);
+    const simulate = $('chk-sim').checked;
+    bus = new WebModbusBus(log);
+    await bus.connect({ baudrate, simulate });
+    if ($('chk-pump').checked) {
+      pump = new ZDTWebMotor(bus, { slave: 1, mode: 2, lead: 360, subdivision: 16, stepAngle: 1.8, posDir: 'CCW' });
+      await pump.configure();
+    }
+    if ($('chk-disk').checked) {
+      turntable = new ZDTWebMotor(bus, { slave: 2, mode: 2, lead: 36, subdivision: 16, stepAngle: 1.8, posDir: 'CCW' });
+      await turntable.configure();
+    }
+    $('btn-connect').textContent = '断开连接';
+    $('btn-connect').className = 'btn-green';
+    setConnBadge(simulate ? 'sim' : 'live', simulate ? '模拟演示中' : `串口已连 @ ${baudrate}`);
+    await window.readTelemetry();
+  } catch (err) {
+    if (bus) await bus.disconnect();
+    bus = pump = turntable = null;
+    setConnBadge('', '未连接');
+    log(`[连接失败] ${err.message}`);
+    alert(`连接失败：${err.message}`);
+  }
+};
+
+async function runLocked(fn) {
+  if (!bus || !bus.connected) { alert('请先点击右上角「🔌 连接总线」（无硬件可保持勾选「模拟演示」）。'); return; }
+  if (busy) { alert('当前任务正在执行中，请稍候或点击急停。'); return; }
+  busy = true; stopFlag = false;
+  try {
+    await fn();
+  } catch (err) {
+    log(`[异常] ${err.message}`);
+    alert(err.message);
+  } finally {
+    busy = false;
+    await window.readTelemetry();
+  }
+}
+
+async function waitInterruptible(sec) {
+  const end = performance.now() + sec * 1000;
+  while (performance.now() < end) {
+    if (stopFlag) throw new Error('已手动中止');
+    await sleep(40);
+  }
+}
+
+function updateMotorCard(prefix, s) {
+  if (!s) {
+    $(`${prefix}-v`).textContent = '--';
+    $(`${prefix}-ma`).textContent = '--';
+    $(`${prefix}-deg`).textContent = '--';
+    $(`${prefix}-flag`).className = 'badge badge-off';
+    $(`${prefix}-flag`).textContent = '未启用';
+    return;
+  }
+  $(`${prefix}-v`).textContent = `${s.voltageV.toFixed(1)}V`;
+  $(`${prefix}-ma`).textContent = `${s.currentMa}mA`;
+  $(`${prefix}-deg`).textContent = `${s.posDeg.toFixed(1)}°`;
+  const stalled = s.flags.stall || s.flags.stallProtect;
+  $(`${prefix}-flag`).className = 'badge ' + (stalled ? 'badge-err' : 'badge-ok');
+  $(`${prefix}-flag`).textContent = stalled ? '堵转告警!' : (s.flags.inPosition ? '到位就绪' : '运转中');
+}
+
+window.readTelemetry = async () => {
+  if (!bus || !bus.connected || busy) return;
+  try {
+    updateMotorCard('p', pump ? await pump.status() : null);
+    updateMotorCard('d', turntable ? await turntable.status() : null);
+  } catch (_) {}
+};
+
+async function _moveWell(w, settle = true) {
+  if (!turntable) throw new Error('转盘 (ID=2) 未连接');
+  const ang = wellToAngle(w);
+  log(`转盘 -> #${String(w).padStart(2, '0')} 孔 (${ang.toFixed(1)}°)`);
+  await turntable.move(ang, cfg.diskSpeed, 20, true, () => stopFlag);
+  currentWell = w;
+  renderDiskSvg();
+  if (settle) await waitInterruptible(cfg.settleSec);
+}
+
+async function _dispense(volMl, suckBack = true, waitDrip = true) {
+  if (!pump) throw new Error('蠕动泵 (ID=1) 未连接');
+  const vol = validateVol(volMl);
+  if (vol === 0) return;
+  log(`蠕动泵定量滴液 ${vol.toFixed(2)} mL...`);
+  await pump.move(360 * cfg.revsPerMl * vol, cfg.pumpSpeed, 30, false, () => stopFlag);
+  if (suckBack && cfg.suckBackMl > 0) {
+    await pump.move(-360 * cfg.revsPerMl * cfg.suckBackMl, cfg.pumpSpeed, 30, false, () => stopFlag);
+  }
+  vialFills[currentWell - 1] = Math.min(1, vialFills[currentWell - 1] + vol / 3.0);
+  renderDiskSvg();
+  if (waitDrip) await waitInterruptible(cfg.dripWaitSec);
+}
+
+window.doZero = () => runLocked(async () => {
+  if (turntable) { await turntable.zero(); currentWell = 1; }
+  if (pump) await pump.zero();
+  renderDiskSvg();
+  log('已完成双电机软清零 (#1 润洗孔 = 0.0°)。');
+});
+
+window.moveWell = (w) => runLocked(() => _moveWell(w, true));
+window.moveNextWell = () => window.moveWell((currentWell % 10) + 1);
+window.doDispense = () => runLocked(() => _dispense($('dash-vol').value, $('dash-sb').checked, true));
+window.doCalibDispense = () => runLocked(() => _dispense(1.0, false, true));
+window.doPreflush = () => runLocked(async () => {
+  if (!pump) throw new Error('蠕动泵 (ID=1) 未连接');
+  log('蠕动泵排空预充 2.0 mL...');
+  await pump.move(360 * cfg.revsPerMl * 2.0, cfg.preflushSpeed, 30, false, () => stopFlag);
+});
+window.doPumpRev = (revs) => runLocked(async () => {
+  if (!pump) throw new Error('蠕动泵 (ID=1) 未连接');
+  log(`蠕动泵转动 ${revs > 0 ? '+1' : '-1'} 圈...`);
+  await pump.move(360 * revs, 360, 20, false, () => stopFlag);
+});
+window.doPumpJog = (spd) => runLocked(async () => {
+  if (!pump) throw new Error('蠕动泵 (ID=1) 未连接');
+  await pump.jog(spd, 30);
+  log(`蠕动泵连续点动 ${spd}°/s`);
+});
+window.stopPumpOnly = () => runLocked(async () => {
+  if (pump) { await pump.forceStop(); log('蠕动泵已停止。'); }
+});
+
+window.runTurntableDemo = () => runLocked(async () => {
+  saveSettings();
+  if (!turntable) throw new Error('转盘 (ID=2) 未连接');
+  await turntable.zero(); currentWell = 1; renderDiskSvg();
+  log(`[独立演示] 回零停顿 ${cfg.initHold}s -> #01 润洗孔停留 ${cfg.rinseWait}s...`);
+  await waitInterruptible(cfg.initHold);
+  await waitInterruptible(cfg.rinseWait);
+  for (let w = 2; w <= 10; w++) {
+    await _moveWell(w, true);
+    log(`[独立演示] #${String(w).padStart(2, '0')} 孔停留 ${cfg.dispenseWait}s (模拟注液)...`);
+    await waitInterruptible(cfg.dispenseWait);
+  }
+  await _moveWell(1, false);
+  log('[独立演示] 10 孔转盘演示完成！');
+});
+
+window.runBatchTasks = () => runLocked(async () => {
+  for (const t of tasks) { validateVol(t.volume_ml); wellToAngle(t.well); t.status = '排队中'; }
+  renderBatchTable();
+  $('dash-prog').max = $('batch-prog').max = tasks.length;
+  $('dash-prog').value = $('batch-prog').value = 0;
+
+  if ($('quick-preflush').checked) {
+    await _moveWell(1, true);
+    if (pump) await pump.move(360 * cfg.revsPerMl * 2.0, cfg.preflushSpeed, 30, false, () => stopFlag);
+  }
+  for (let i = 0; i < tasks.length; i++) {
+    const t = tasks[i];
+    t.status = '注液中...'; renderBatchTable();
+    await _moveWell(t.well, true);
+    await _dispense(t.volume_ml, true, true);
+    if (t.wait_sec > 0) await waitInterruptible(t.wait_sec);
+    t.status = '✓ 完成'; renderBatchTable();
+    $('dash-prog').value = $('batch-prog').value = i + 1;
+  }
+  await _moveWell(1, false);
+  log('全部 9 孔批量分液完成！');
+});
+
+window.fillGradient = () => {
+  tasks.forEach((t, i) => { t.volume_ml = Number((0.5 + i * 0.25).toFixed(2)); t.wait_sec = 0.5; t.status = '待命'; });
+  renderBatchTable();
+};
+
+window.importCsvFile = async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  const text = await file.text();
+  const lines = text.trim().split(/\r?\n/).slice(1);
+  const map = {};
+  for (const line of lines) {
+    const [w, v, wt] = line.split(',').map(s => s.trim());
+    if (w) map[Number(w)] = { vol: Number(v) || 0, wait: Number(wt) || 0 };
+  }
+  tasks.forEach(t => { if (map[t.well]) { t.volume_ml = map[t.well].vol; t.wait_sec = map[t.well].wait; t.status = '待命'; } });
+  renderBatchTable();
+  log(`已导入 CSV: ${file.name}`);
+};
+
+window.exportCsvFile = () => {
+  const csv = 'well,volume_ml,wait_sec\n' + tasks.map(t => `${t.well},${t.volume_ml},${t.wait_sec}`).join('\n') + '\n';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'task.csv'; a.click();
+};
+
+window.applyCalibration = () => {
+  const oldR = Number($('cal-revs').value), m = Number($('cal-mass').value);
+  if (!m || m <= 0) { alert('请先输入大于 0 的天平实测质量 m (g)。'); return; }
+  const newR = Number((oldR / m).toFixed(4));
+  $('cal-revs').value = newR;
+  cfg.revsPerMl = newR;
+  saveSettings();
+  alert(`标定完成！新的 revs_per_ml = ${newR}，已保存到浏览器。`);
+};
+
+window.changeMotorId = () => runLocked(async () => {
+  const oldId = Number($('old-id').value), newId = Number($('new-id').value);
+  if (!confirm(`确定将总线上 ID=${oldId} 的电机地址改为 ID=${newId} 吗？\n（请确认当前只接了这一台电机）`)) return;
+  await bus.writeRegisters(oldId, 0xae, [0x4b01, newId << 8]);
+  log(`已发送改 ID 指令: ${oldId} -> ${newId}，请断电重启电机。`);
+  alert(`已写入新 ID=${newId}，请断电重启电机生效。`);
+});
+
+window.releaseStalls = () => runLocked(async () => {
+  if (pump) await pump.releaseStall();
+  if (turntable) await turntable.releaseStall();
+  log('已解除所有已连接电机的堵转保护。');
+});
+
+window.emergencyStop = async () => {
+  stopFlag = true;
+  if (pump) try { await pump.forceStop(); } catch (_) {}
+  if (turntable) try { await turntable.forceStop(); } catch (_) {}
+  log('!!! 已触发紧急急停 (ID=1 & ID=2) !!!');
+};
+
+window.saveSettings = saveSettings;
+window.clearLogs = () => { $('log-box').textContent = ''; };
+window.exportLogs = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([$('log-box').textContent], { type: 'text/plain;charset=utf-8' }));
+  a.download = 'sushi_modbus_log.txt'; a.click();
+};
+
+hydrateInputs();
+renderDiskSvg();
+renderBatchTable();

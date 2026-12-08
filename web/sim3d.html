@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>cc牌回转寿司(3店) — 双 ZDT_X42S 闭环电机 3D/2D 接线与运行仿真</title>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --accent: #22c55e;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      padding: 10px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 20;
+    }
+    .brand h1 { font-size: 15.5px; font-weight: 700; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .divider { width: 1px; height: 20px; background: var(--border); margin: 0 2px; }
+    button {
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    button:hover { color: var(--text); border-color: #64748b; }
+    button.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    button.run-on { background: #16a34a; border-color: #16a34a; color: #fff; }
+    button.run-off { background: #dc2626; border-color: #dc2626; color: #fff; }
+    .hidden { display: none !important; }
+
+    .main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr;
+      min-height: 0;
+    }
+    .stage {
+      position: relative;
+      background: radial-gradient(circle at 50% 42%, #18263d 0%, #090e1a 100%);
+      height: calc(100vh - 54px);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    #view-3d { position: relative; flex: 1; width: 100%; height: 100%; }
+    #three-mount { width: 100%; height: 100%; }
+    #three-mount canvas { display: block; width: 100% !important; height: 100% !important; }
+    .hud-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      z-index: 10;
+    }
+    .hud-bottom {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      color: var(--muted);
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill strong { color: var(--text); }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px; }
+    .legend span { display: inline-flex; align-items: center; gap: 4px; color: var(--text); }
+    .swatch { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+
+    /* 2D Schematic View */
+    #view-2d {
+      flex: 1;
+      padding: 16px;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #0b1220;
+    }
+    .svg-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      overflow-x: auto;
+    }
+    .svg-box svg { width: 100%; min-width: 820px; height: auto; display: block; }
+    .wire-2d { transition: opacity 0.2s ease; }
+    .dim { opacity: 0.12 !important; }
+    .warn-box {
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: rgba(239,68,68,0.12);
+      border: 1px solid rgba(239,68,68,0.38);
+      color: #fecaca;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    #offline-banner {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(11,17,32,0.92);
+      color: #fde68a;
+      font-size: 14px;
+      text-align: center;
+      padding: 24px;
+      z-index: 15;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>🍣 cc牌回转寿司(3店) · 双 ZDT_X42S 闭环电机接线与运行仿真</h1>
+    </div>
+
+    <div class="toolbar">
+      <button id="tab-3d" class="active" onclick="setMainView('3d')">🧊 3D 运行仿真</button>
+      <button id="tab-2d" onclick="setMainView('2d')">📐 2D 接线原理图</button>
+      <span class="divider"></span>
+
+      <button id="sm-dual" class="active" onclick="setSimMode('dual')">🔄 联合分液</button>
+      <button id="sm-turntable" onclick="setSimMode('turntable')">💿 仅转盘</button>
+      <button id="sm-pump" onclick="setSimMode('pump')">💧 仅蠕动泵</button>
+      <button id="btn-run" class="run-off" onclick="toggleRun()">▶ 开始运行</button>
+      <button onclick="resetSim()">🔁 重置</button>
+      <button id="btn-lid" onclick="toggleLid()">🔓 翻开泵盖</button>
+      <label class="pill" style="padding:4px 8px;">
+        倍速 <input id="speed-slider" type="range" min="1" max="8" value="3" style="width:56px;accent-color:#3b82f6;" />
+      </label>
+
+      <span class="divider"></span>
+      <button id="f-all" class="active" onclick="setFilter('all')">全部线</button>
+      <button id="f-pwr" onclick="setFilter('pwr')">只看电源</button>
+      <button id="f-485" onclick="setFilter('485')">只看 485</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <div class="stage">
+      <!-- ==================== 3D THREE.JS VIEW ==================== -->
+      <div id="view-3d">
+        <div id="three-mount"></div>
+        <div id="offline-banner" class="hidden">
+          未加载到 Three.js（请联网刷新页面，或切换上方「📐 2D 接线原理图」离线查看）。
+        </div>
+        <div class="hud-top">
+          <button onclick="setCamPreset('top')">⬇ 俯视走线</button>
+          <button onclick="setCamPreset('front')">👁 正面平视</button>
+          <div class="pill" id="sim-status" style="border-color:#3b82f6;color:#e2e8f0;">⏸ 待命中 · 点击「开始运行」启动当前模式</div>
+        </div>
+        <div class="hud-bottom">
+          <div class="pill legend">
+            <span><i class="swatch" style="background:#f59e0b"></i>220V</span>
+            <span><i class="swatch" style="background:#ef4444"></i>24V+</span>
+            <span><i class="swatch" style="background:#94a3b8"></i>GND</span>
+            <span><i class="swatch" style="background:#22c55e"></i>485 A+</span>
+            <span><i class="swatch" style="background:#38bdf8"></i>485 B-</span>
+          </div>
+          <div class="pill">左键旋转 · 右键平移 · 滚轮缩放 · <strong>点击转盘任意孔位(#1~#10)直接定位</strong></div>
+        </div>
+      </div>
+
+      <!-- ==================== 2D SCHEMATIC VIEW ==================== -->
+      <div id="view-2d" class="hidden">
+        <div class="svg-box">
+          <svg viewBox="0 0 1160 475" xmlns="http://www.w3.org/2000/svg">
+            <g class="wire-2d blk-pwr">
+              <rect x="16" y="58" width="128" height="106" rx="12" fill="#1e293b" stroke="#f59e0b" stroke-opacity="0.7" stroke-width="1.6"/>
+              <text x="80" y="88" text-anchor="middle" fill="#fde68a" font-size="14" font-weight="700">220V 插排</text>
+              <text x="80" y="108" text-anchor="middle" fill="#94a3b8" font-size="11.5">市电供电</text>
+              <rect x="32" y="122" width="96" height="24" rx="5" fill="#0f172a"/>
+              <text x="80" y="138" text-anchor="middle" fill="#fbbf24" font-size="11">三脚电源线</text>
+              <line x1="144" y1="112" x2="200" y2="112" stroke="#f59e0b" stroke-width="4" stroke-dasharray="6 3"/>
+              <text x="172" y="103" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="700">220V</text>
+            </g>
+            <g class="wire-2d blk-485">
+              <rect x="16" y="276" width="128" height="160" rx="12" fill="#1e293b" stroke="#a855f7" stroke-opacity="0.8" stroke-width="1.8"/>
+              <rect x="44" y="294" width="72" height="44" rx="5" fill="#0f172a" stroke="#a855f7" stroke-width="1.5"/>
+              <line x1="80" y1="338" x2="80" y2="348" stroke="#a855f7" stroke-width="2.5"/>
+              <line x1="62" y1="348" x2="98" y2="348" stroke="#a855f7" stroke-width="2.5" stroke-linecap="round"/>
+              <text x="80" y="320" text-anchor="middle" fill="#d8b4fe" font-size="10.5" font-family="monospace">sushi.py</text>
+              <text x="80" y="372" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">1 台电脑</text>
+              <text x="80" y="390" text-anchor="middle" fill="#94a3b8" font-size="11">只需 1 个 USB 口</text>
+              <rect x="30" y="400" width="100" height="22" rx="5" fill="#0f172a"/>
+              <text x="80" y="415" text-anchor="middle" fill="#c084fc" font-size="10.5">COM10 · 115200</text>
+              <line x1="144" y1="356" x2="200" y2="356" stroke="#a855f7" stroke-width="4.5" stroke-linecap="round"/>
+              <text x="172" y="346" text-anchor="middle" fill="#d8b4fe" font-size="11" font-weight="700">USB 直插</text>
+            </g>
+            <g class="wire-2d blk-pwr">
+              <rect x="200" y="24" width="185" height="175" rx="12" fill="#1e293b" stroke="#ef4444" stroke-opacity="0.6" stroke-width="1.8"/>
+              <text x="292" y="52" text-anchor="middle" fill="#f8fafc" font-size="14.5" font-weight="700">24V 电源适配器</text>
+              <text x="292" y="72" text-anchor="middle" fill="#94a3b8" font-size="11.5">24V 6A~10A 黑色电源盒</text>
+              <rect x="216" y="88" width="153" height="24" rx="5" fill="#0f172a"/>
+              <text x="292" y="104" text-anchor="middle" fill="#cbd5e1" font-size="11">主线：18AWG 红黑纯铜线</text>
+              <circle cx="372" cy="138" r="7" fill="#ef4444"/>
+              <text x="356" y="143" text-anchor="end" fill="#fca5a5" font-size="13" font-weight="700">V+ (红)</text>
+              <circle cx="372" cy="174" r="7" fill="#64748b"/>
+              <text x="356" y="179" text-anchor="end" fill="#cbd5e1" font-size="13" font-weight="700">GND (黑)</text>
+            </g>
+            <g class="wire-2d blk-485">
+              <rect x="200" y="258" width="185" height="196" rx="12" fill="#1e293b" stroke="#22c55e" stroke-opacity="0.6" stroke-width="1.8"/>
+              <text x="292" y="284" text-anchor="middle" fill="#f8fafc" font-size="14.5" font-weight="700">USB 转 RS485</text>
+              <text x="292" y="303" text-anchor="middle" fill="#94a3b8" font-size="11.5">LX08A(拨到485) / LX08H</text>
+              <circle cx="372" cy="332" r="6" fill="#475569"/>
+              <text x="356" y="336" text-anchor="end" fill="#94a3b8" font-size="11.5">GND (可选共地)</text>
+              <circle cx="372" cy="364" r="7" fill="#38bdf8"/>
+              <text x="356" y="369" text-anchor="end" fill="#7dd3fc" font-size="13" font-weight="700">RX B- (蓝)</text>
+              <circle cx="372" cy="398" r="7" fill="#22c55e"/>
+              <text x="356" y="403" text-anchor="end" fill="#86efac" font-size="13" font-weight="700">TX A+ (绿)</text>
+              <circle cx="372" cy="432" r="6" fill="#7f1d1d" stroke="#ef4444"/>
+              <text x="356" y="436" text-anchor="end" fill="#f87171" font-size="11.5" font-weight="700">5V ✕ 悬空不接!</text>
+            </g>
+            <g class="wire-2d grp-pwr">
+              <path d="M 379 138 L 438 138 L 438 90 L 496 90" fill="none" stroke="#ef4444" stroke-width="3.8" stroke-linecap="round"/>
+              <path d="M 379 174 L 496 174" fill="none" stroke="#94a3b8" stroke-width="3.8" stroke-linecap="round"/>
+              <rect x="484" y="24" width="232" height="186" rx="12" fill="#1e293b" stroke="#f8fafc" stroke-opacity="0.35" stroke-width="1.6"/>
+              <text x="600" y="46" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">唯一「2进4出」端子（专管电源）</text>
+              <rect x="496" y="60" width="208" height="52" rx="7" fill="#ef4444" fill-opacity="0.14" stroke="#ef4444" stroke-dasharray="4 2"/>
+              <text x="600" y="76" text-anchor="middle" fill="#fca5a5" font-size="11" font-weight="700">通道 A：V+ 铜排（内部导通）</text>
+              <line x1="508" y1="90" x2="690" y2="90" stroke="#ef4444" stroke-width="3.8"/>
+              <line x1="660" y1="90" x2="692" y2="80" stroke="#ef4444" stroke-width="3"/>
+              <line x1="660" y1="90" x2="692" y2="100" stroke="#ef4444" stroke-width="3"/>
+              <circle cx="508" cy="90" r="5" fill="#ef4444"/><circle cx="692" cy="80" r="5" fill="#ef4444"/><circle cx="692" cy="100" r="5" fill="#ef4444"/>
+              <text x="600" y="128" text-anchor="middle" fill="#94a3b8" font-size="10.5">── 塑料绝缘隔断（绝不互通）──</text>
+              <rect x="496" y="140" width="208" height="52" rx="7" fill="#64748b" fill-opacity="0.18" stroke="#94a3b8" stroke-dasharray="4 2"/>
+              <text x="600" y="156" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="700">通道 B：GND 铜排（内部导通）</text>
+              <line x1="508" y1="174" x2="690" y2="174" stroke="#94a3b8" stroke-width="3.8"/>
+              <line x1="660" y1="174" x2="692" y2="164" stroke="#94a3b8" stroke-width="3"/>
+              <line x1="660" y1="174" x2="692" y2="184" stroke="#94a3b8" stroke-width="3"/>
+              <circle cx="508" cy="174" r="5" fill="#94a3b8"/><circle cx="692" cy="164" r="5" fill="#94a3b8"/><circle cx="692" cy="184" r="5" fill="#94a3b8"/>
+              <path d="M 697 80 L 800 80 L 800 64 L 912 64" fill="none" stroke="#ef4444" stroke-width="3.2" stroke-linecap="round"/>
+              <path d="M 697 164 L 822 164 L 822 92 L 912 92" fill="none" stroke="#94a3b8" stroke-width="3.2" stroke-linecap="round"/>
+              <path d="M 697 100 L 772 100 L 772 288 L 912 288" fill="none" stroke="#ef4444" stroke-width="3.2" stroke-linecap="round"/>
+              <path d="M 697 184 L 794 184 L 794 316 L 912 316" fill="none" stroke="#94a3b8" stroke-width="3.2" stroke-linecap="round"/>
+            </g>
+            <g id="rs485-mode-1" class="wire-2d grp-485">
+              <rect x="484" y="295" width="232" height="108" rx="10" fill="#0f172a" stroke="#22c55e" stroke-opacity="0.45" stroke-dasharray="5 4"/>
+              <text x="600" y="334" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">无需第 2 个端子</text>
+              <text x="600" y="356" text-anchor="middle" fill="#94a3b8" font-size="11.5">两台电机的绿线(A+)拧成一股</text>
+              <text x="600" y="374" text-anchor="middle" fill="#94a3b8" font-size="11.5">两台电机的蓝线(B-)拧成一股</text>
+              <text x="600" y="392" text-anchor="middle" fill="#86efac" font-size="11.5">直接塞进 USB-485 绿端子拧紧</text>
+              <path d="M 379 398 L 844 398 L 844 158 L 912 158" fill="none" stroke="#22c55e" stroke-width="3" stroke-linecap="round"/>
+              <path d="M 379 398 L 822 398 L 822 382 L 912 382" fill="none" stroke="#22c55e" stroke-width="3" stroke-linecap="round"/>
+              <path d="M 379 364 L 866 364 L 866 186 L 912 186" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+              <path d="M 379 364 L 844 364 L 844 410 L 912 410" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+            </g>
+            <g>
+              <rect x="912" y="20" width="230" height="196" rx="12" fill="#1e293b" stroke="#475569" stroke-width="1.8"/>
+              <text x="1027" y="44" text-anchor="middle" fill="#f8fafc" font-size="13.5" font-weight="700">电机 1 · 蠕动泵 (ID=1)</text>
+              <circle cx="912" cy="64" r="5.5" fill="#ef4444"/><text x="926" y="68" fill="#fca5a5" font-size="12" font-weight="700">V+（红）→ 接电源 +</text>
+              <circle cx="912" cy="92" r="5.5" fill="#94a3b8"/><text x="926" y="96" fill="#cbd5e1" font-size="12" font-weight="700">Gnd（黑）→ 接电源 -</text>
+              <rect x="924" y="106" width="206" height="34" rx="6" fill="#0f172a" stroke="#334155" stroke-dasharray="3 2"/>
+              <text x="1027" y="127" text-anchor="middle" fill="#64748b" font-size="11">Com/En/Stp/Dir (4根) 空着包好</text>
+              <circle cx="912" cy="158" r="5.5" fill="#22c55e"/><text x="926" y="162" fill="#86efac" font-size="12" font-weight="700">R/A/H（绿）→ 接 485 A+</text>
+              <circle cx="912" cy="186" r="5.5" fill="#38bdf8"/><text x="926" y="190" fill="#7dd3fc" font-size="12" font-weight="700">T/B/L（蓝）→ 接 485 B-</text>
+            </g>
+            <g>
+              <rect x="912" y="244" width="230" height="196" rx="12" fill="#1e293b" stroke="#475569" stroke-width="1.8"/>
+              <text x="1027" y="268" text-anchor="middle" fill="#f8fafc" font-size="13.5" font-weight="700">电机 2 · 10 孔转盘 (ID=2)</text>
+              <circle cx="912" cy="288" r="5.5" fill="#ef4444"/><text x="926" y="292" fill="#fca5a5" font-size="12" font-weight="700">V+（红）→ 接电源 +</text>
+              <circle cx="912" cy="316" r="5.5" fill="#94a3b8"/><text x="926" y="320" fill="#cbd5e1" font-size="12" font-weight="700">Gnd（黑）→ 接电源 -</text>
+              <rect x="924" y="330" width="206" height="34" rx="6" fill="#0f172a" stroke="#334155" stroke-dasharray="3 2"/>
+              <text x="1027" y="351" text-anchor="middle" fill="#64748b" font-size="11">Com/En/Stp/Dir (4根) 空着包好</text>
+              <circle cx="912" cy="382" r="5.5" fill="#22c55e"/><text x="926" y="386" fill="#86efac" font-size="12" font-weight="700">R/A/H（绿）→ 接 485 A+</text>
+              <circle cx="912" cy="410" r="5.5" fill="#38bdf8"/><text x="926" y="414" fill="#7dd3fc" font-size="12" font-weight="700">T/B/L（蓝）→ 接 485 B-</text>
+            </g>
+          </svg>
+        </div>
+        <div class="warn-box">
+          <strong>⚠ 两条绝对红线：</strong>① <strong>24V 电源线</strong>和 <strong>RS485 通信线</strong>绝不可混插进同一个「2进4出」端子；② 同一个端子内，<strong>V+ 与 GND</strong>必须分在两侧独立通道，切勿插在同一侧！
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ======================== 1. UI & CODE-SYNCED STATE MACHINE ========================
+    let mainView = '3d', wireFilter = 'all', running = false, lidOpen = false, simMode = 'dual';
+    const TASK_CSV = [
+      { well: 2, vol: 0.5 }, { well: 3, vol: 0.8 }, { well: 4, vol: 1.0 },
+      { well: 5, vol: 1.2 }, { well: 6, vol: 1.5 }, { well: 7, vol: 1.8 },
+      { well: 8, vol: 2.0 }, { well: 9, vol: 2.2 }, { well: 10, vol: 2.5 },
+    ];
+    let pumpAngle = 0, pumpFlowDir = 0, dropPhase = 0, flowT = 0, lidProg = 0;
+    let turntableDeg = 0, activeWell = 1, manualTargetDeg = null;
+    let vialLevels = [0.60, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let simSteps = [], simIdx = 0, simElapsed = 0, simStartLevel = 0;
+
+    function buildSteps(mode) {
+      if (mode === 'turntable') {
+        const s = [
+          { kind: 'hold', well: 1, dur: 2.0, text: '▶ [初始化] set_zero() 回零停顿 2.0s' },
+          { kind: 'hold', well: 1, dur: 5.0, text: '▶ [润洗孔] #01 5mL 棕色润洗瓶 (0.0°) · 停留 5.0s' },
+        ];
+        for (let w = 2; w <= 10; w++) {
+          const deg = (w - 1) * 36;
+          s.push({ kind: 'move', well: w, deg, text: `▶ [转盘步进] 旋转至 #${String(w).padStart(2,'0')} 孔 (${deg.toFixed(1)}°)` });
+          s.push({ kind: 'hold', well: w, dur: 4.0, text: `▶ [模拟注液 ${w-1}/9] #${String(w).padStart(2,'0')} 孔 (${deg.toFixed(1)}°) · 停留 4.0s` });
+        }
+        s.push({ kind: 'move', well: 1, deg: 0, text: '▶ [收尾归位] 返回 #01 润洗孔 (0.0°)' });
+        s.push({ kind: 'hold', well: 1, dur: 2.0, text: '✓ demo_turntable() 完成，待命循环...' });
+        return s;
+      }
+      if (mode === 'pump') {
+        return [
+          { kind: 'hold', well: 1, dur: 1.0, text: '▶ [模块A] 仅连 ID=1 蠕动泵 (COM10) · set_zero()' },
+          { kind: 'pump_test', well: 1, dir: 1, dur: 2.0, text: '▶ [方向测试] 正转 1 圈 (+360° @ 180°/s)' },
+          { kind: 'hold', well: 1, dur: 0.6, text: '▶ [方向测试] 停顿 0.5s' },
+          { kind: 'pump_test', well: 1, dir: -1, dur: 2.0, text: '▶ [方向测试] 反转 1 圈 (-360° @ 180°/s)' },
+          { kind: 'preflush', well: 1, dur: 2.2, text: '▶ [预充排空] preflush(1.0 mL) 排尽空气' },
+          { kind: 'dispense', well: 1, vol: 1.0, dur: 2.2, text: '▶ [称重标定] dispense(1.0 mL, suck_back=False)' },
+          { kind: 'hold', well: 1, dur: 1.8, text: '✓ 单泵测试完成，待命循环...' },
+        ];
+      }
+      const s = [
+        { kind: 'hold', well: 1, dur: 1.5, text: '▶ [初始化] 双电机就绪 (COM10) · set_zero()' },
+        { kind: 'preflush', well: 1, dur: 2.6, text: '▶ [润洗预充] #01 5mL 棕色润洗瓶 (0.0°) · preflush 2.0 mL' },
+      ];
+      TASK_CSV.forEach((t, i) => {
+        const deg = (t.well - 1) * 36;
+        s.push({ kind: 'move', well: t.well, deg, text: `▶ [转盘定位] -> #${String(t.well).padStart(2,'0')} 孔 (${deg.toFixed(1)}°) · 泵待机` });
+        s.push({ kind: 'hold', well: t.well, dur: 0.5, text: `▶ [稳定等待] #${String(t.well).padStart(2,'0')} 孔到位 settle 0.5s` });
+        s.push({ kind: 'dispense', well: t.well, vol: t.vol, dur: Math.max(1.2, t.vol * 1.6), text: `▶ [定量注液 ${i+1}/9] #${String(t.well).padStart(2,'0')} 孔 · ${t.vol.toFixed(1)} mL` });
+        s.push({ kind: 'suckback', well: t.well, dur: 0.45, text: `▶ [防挂滴回吸] #${String(t.well).padStart(2,'0')} 孔 · 回吸 0.1 mL` });
+        s.push({ kind: 'hold', well: t.well, dur: 1.0, text: `▶ [静置挂滴] #${String(t.well).padStart(2,'0')} 孔 · drip_wait 1.0s` });
+      });
+      s.push({ kind: 'move', well: 1, deg: 0, text: '▶ [收尾归位] 全部 9 孔完成 -> 返回 #01 润洗孔' });
+      s.push({ kind: 'hold', well: 1, dur: 2.5, text: '✓ run_task_csv() 完成 (总计 13.5 mL)，即将重置...' });
+      return s;
+    }
+
+    function updateStatusHUD(customMsg) {
+      const el = document.getElementById('sim-status');
+      if (!el) return;
+      if (customMsg) { el.textContent = customMsg; return; }
+      if (!simSteps.length) return;
+      el.textContent = running ? simSteps[simIdx].text : `⏸ 待命中 · 点击「开始运行」或直接点击转盘孔位 (#1~#10)`;
+    }
+
+    function resetSim() {
+      simSteps = buildSteps(simMode);
+      simIdx = 0; simElapsed = 0; manualTargetDeg = null;
+      turntableDeg = 0; activeWell = 1; pumpFlowDir = 0;
+      vialLevels = [0.60, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      updateStatusHUD();
+    }
+
+    function setSimMode(m) {
+      simMode = m;
+      ['dual', 'turntable', 'pump'].forEach(k => document.getElementById('sm-' + k).classList.toggle('active', k === m));
+      resetSim();
+    }
+
+    function toggleRun() {
+      running = !running;
+      manualTargetDeg = null;
+      const btn = document.getElementById('btn-run');
+      btn.textContent = running ? '⏸ 运行中' : '▶ 开始运行';
+      btn.className = running ? 'run-on' : 'run-off';
+      updateStatusHUD();
+    }
+
+    function toggleLid() {
+      lidOpen = !lidOpen;
+      const btn = document.getElementById('btn-lid');
+      btn.textContent = lidOpen ? '🔒 合上泵盖' : '🔓 翻开泵盖';
+      btn.classList.toggle('active', lidOpen);
+    }
+
+    function setMainView(v) {
+      mainView = v;
+      document.getElementById('tab-3d').classList.toggle('active', v === '3d');
+      document.getElementById('tab-2d').classList.toggle('active', v === '2d');
+      document.getElementById('view-3d').classList.toggle('hidden', v !== '3d');
+      document.getElementById('view-2d').classList.toggle('hidden', v !== '2d');
+      if (v === '3d' && window._onResize3D) window._onResize3D();
+    }
+
+    function setFilter(f) {
+      wireFilter = f;
+      ['all', 'pwr', '485'].forEach(k => document.getElementById('f-' + k).classList.toggle('active', k === f));
+      document.querySelectorAll('.grp-pwr, .blk-pwr').forEach(el => el.classList.toggle('dim', f === '485'));
+      document.querySelectorAll('.grp-485, .blk-485').forEach(el => el.classList.toggle('dim', f === 'pwr'));
+      if (window._applyWireFilter3D) window._applyWireFilter3D(f);
+    }
+
+    function nextSimStep() {
+      simIdx++; simElapsed = 0;
+      if (simIdx >= simSteps.length) { resetSim(); return; }
+      simStartLevel = vialLevels[simSteps[simIdx].well - 1] || 0;
+      updateStatusHUD();
+    }
+
+    function stepSimulation(dtSec) {
+      const speedMul = Number(document.getElementById('speed-slider').value) * 0.5;
+      const dt = dtSec * speedMul;
+
+      // 点击孔位手动定位模式
+      if (manualTargetDeg !== null) {
+        pumpFlowDir = 0;
+        let diff = ((manualTargetDeg - turntableDeg + 540) % 360) - 180;
+        const step = Math.max(45 * dtSec, 35 * dt);
+        if (Math.abs(diff) <= step) {
+          turntableDeg = (manualTargetDeg + 360) % 360;
+          manualTargetDeg = null;
+          updateStatusHUD(`🎯 已手动定位至 #${String(activeWell).padStart(2,'0')} 孔 (${turntableDeg.toFixed(1)}°)`);
+        } else {
+          turntableDeg = (turntableDeg + Math.sign(diff) * step + 360) % 360;
+        }
+        return;
+      }
+
+      if (!running || !simSteps.length) { pumpFlowDir = 0; return; }
+      const st = simSteps[simIdx];
+      activeWell = st.well;
+
+      if (st.kind === 'move') {
+        pumpFlowDir = 0;
+        const stepDeg = 30.0 * dt;
+        const diff = st.deg - turntableDeg;
+        if (Math.abs(diff) <= stepDeg) {
+          turntableDeg = st.deg;
+          nextSimStep();
+        } else if (st.deg === 0 && turntableDeg > 180) {
+          turntableDeg += stepDeg;
+          if (turntableDeg >= 360) { turntableDeg = 0; nextSimStep(); }
+        } else {
+          turntableDeg += Math.sign(diff) * stepDeg;
+        }
+      } else if (st.kind === 'hold') {
+        pumpFlowDir = 0;
+        simElapsed += dt;
+        if (simElapsed >= st.dur) nextSimStep();
+      } else if (st.kind === 'preflush') {
+        pumpFlowDir = 1;
+        pumpAngle += 9.0 * dt;
+        dropPhase = (dropPhase + dt * 2.6) % 1;
+        simElapsed += dt;
+        vialLevels[0] = Math.min(0.82, 0.60 + (simElapsed / st.dur) * 0.16);
+        if (simElapsed >= st.dur) nextSimStep();
+      } else if (st.kind === 'dispense') {
+        pumpFlowDir = 1;
+        pumpAngle += 6.5 * dt;
+        dropPhase = (dropPhase + dt * 2.2) % 1;
+        simElapsed += dt;
+        const p = Math.min(1, simElapsed / st.dur);
+        const targetFill = st.well === 1 ? 0.78 : Math.min(0.92, st.vol / 3.0);
+        vialLevels[st.well - 1] = simStartLevel + (targetFill - simStartLevel) * p;
+        if (simElapsed >= st.dur) nextSimStep();
+      } else if (st.kind === 'suckback') {
+        pumpFlowDir = -1;
+        pumpAngle -= 5.0 * dt;
+        simElapsed += dt;
+        if (simElapsed >= st.dur) nextSimStep();
+      } else if (st.kind === 'pump_test') {
+        pumpFlowDir = st.dir;
+        pumpAngle += st.dir * 3.14 * dt;
+        simElapsed += dt;
+        if (simElapsed >= st.dur) nextSimStep();
+      }
+    }
+
+    // ======================== 2. THREE.JS HIGH-PRECISION 3D SCENE ========================
+    function initThreeScene() {
+      if (typeof THREE === 'undefined') {
+        document.getElementById('offline-banner').classList.remove('hidden');
+        return;
+      }
+
+      const mount = document.getElementById('three-mount');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b1222);
+      scene.fog = new THREE.FogExp2(0x0b1222, 0.00055);
+
+      const camera = new THREE.PerspectiveCamera(38, mount.clientWidth / mount.clientHeight, 1, 3000);
+      camera.position.set(-145, 295, 445);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(mount.clientWidth, mount.clientHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      mount.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.target.set(35, 58, -10);
+      controls.maxPolarAngle = Math.PI * 0.49;
+      controls.minDistance = 120;
+      controls.maxDistance = 1150;
+      controls.update();
+
+      window.setCamPreset = function(preset) {
+        if (preset === 'top') {
+          camera.position.set(20, 620, 40);
+          controls.target.set(20, 20, -10);
+        } else {
+          camera.position.set(15, 115, 520);
+          controls.target.set(35, 75, -10);
+        }
+        controls.update();
+      };
+
+      // ---- Lighting (Studio 3-point + soft shadow) ----
+      scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.72));
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+      keyLight.position.set(220, 420, 280);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(2048, 2048);
+      keyLight.shadow.camera.near = 50;
+      keyLight.shadow.camera.far = 1200;
+      const d = 440;
+      keyLight.shadow.camera.left = -d; keyLight.shadow.camera.right = d;
+      keyLight.shadow.camera.top = d; keyLight.shadow.camera.bottom = -d;
+      keyLight.shadow.bias = -0.0004;
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.48);
+      rimLight.position.set(-340, 220, -240);
+      scene.add(rimLight);
+
+      // ---- Shared Materials ----
+      const matTable = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85, metalness: 0.1 });
+      const matBlackAnodized = new THREE.MeshStandardMaterial({ color: 0x181c24, roughness: 0.38, metalness: 0.65 });
+      const matDarkMetal = new THREE.MeshStandardMaterial({ color: 0x2a3140, roughness: 0.32, metalness: 0.78 });
+      const matSilverMetal = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.22, metalness: 0.88 });
+      const matSteel = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.28, metalness: 0.82 });
+      const matBrass = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.28, metalness: 0.85 });
+      const matWhitePlastic = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.42, metalness: 0.05 });
+      const matClearGlass = new THREE.MeshPhysicalMaterial({
+        color: 0xe0f2fe, transparent: true, opacity: 0.34, roughness: 0.06, metalness: 0.05, clearcoat: 1.0, depthWrite: false
+      });
+      const matAmberGlass = new THREE.MeshPhysicalMaterial({
+        color: 0xb45309, transparent: true, opacity: 0.56, roughness: 0.08, metalness: 0.05, clearcoat: 1.0, depthWrite: false
+      });
+      const matFrostedAcrylic = new THREE.MeshPhysicalMaterial({
+        color: 0xe2e8f0, transparent: true, opacity: 0.68, roughness: 0.25, metalness: 0.05, clearcoat: 0.6
+      });
+      const matCyanLiq = new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78, roughness: 0.1 });
+      const matAmberLiq = new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.82, roughness: 0.1 });
+      const matZipTie = new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.65, metalness: 0.1 });
+
+      function makeMesh(geo, mat, cast = true, recv = true) {
+        const m = new THREE.Mesh(geo, mat);
+        m.castShadow = cast; m.receiveShadow = recv;
+        return m;
+      }
+
+      // ---- Tabletop & Subtle Grid ----
+      const table = makeMesh(new THREE.PlaneGeometry(1800, 1200), matTable, false, true);
+      table.rotation.x = -Math.PI / 2;
+      scene.add(table);
+      const grid = new THREE.GridHelper(1100, 22, 0x1e293b, 0x172033);
+      grid.position.y = 0.2;
+      scene.add(grid);
+
+      // ---- ① 深灰色光学面包板 / 亚克力实验底板 (托起双电机、大烧杯与立柱支架) ----
+      function makeBreadboardTexture() {
+        const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+        const g = c.getContext('2d');
+        g.fillStyle = '#1e2430'; g.fillRect(0, 0, 512, 512);
+        g.strokeStyle = 'rgba(148,163,184,0.12)'; g.lineWidth = 2;
+        g.strokeRect(8, 8, 496, 496);
+        for (let x = 28; x <= 484; x += 32) {
+          for (let y = 28; y <= 484; y += 32) {
+            g.beginPath(); g.arc(x, y, 4.2, 0, Math.PI * 2);
+            g.fillStyle = '#0b0f17'; g.fill();
+            g.strokeStyle = 'rgba(148,163,184,0.35)'; g.lineWidth = 1.2; g.stroke();
+          }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+      const BOARD_Y = 10;
+      const boardGeo = new THREE.BoxGeometry(316, 10, 356);
+      const boardMats = [
+        matBlackAnodized, matBlackAnodized,
+        new THREE.MeshStandardMaterial({ map: makeBreadboardTexture(), roughness: 0.42, metalness: 0.55 }),
+        matBlackAnodized, matBlackAnodized, matBlackAnodized
+      ];
+      const board = new THREE.Mesh(boardGeo, boardMats);
+      board.position.set(240, 5, -6);
+      board.castShadow = true; board.receiveShadow = true;
+      scene.add(board);
+
+      // ---- 通用部件：L 型黑色电机固定座 + 实物级 ZDT_X42S (双电机完全一致：8色标贴+4相线跳线+绿色QC贴纸+OLED屏与按键) ----
+      function createOledTexture(idStr, subStr) {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+        const g = c.getContext('2d');
+        g.fillStyle = '#020617'; g.fillRect(0, 0, 256, 128);
+        g.strokeStyle = '#38bdf8'; g.lineWidth = 4; g.strokeRect(4, 4, 248, 120);
+        g.fillStyle = '#38bdf8'; g.font = 'bold 34px monospace'; g.fillText(idStr, 18, 50);
+        g.fillStyle = '#4ade80'; g.font = 'bold 26px monospace'; g.fillText('24.1V  OK', 18, 92);
+        g.fillStyle = '#cbd5e1'; g.font = 'bold 22px monospace'; g.fillText(subStr, 148, 50);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function createPinStickerTexture() {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+        const g = c.getContext('2d');
+        g.fillStyle = '#0f172a'; g.fillRect(0, 0, 256, 128);
+        g.strokeStyle = '#334155'; g.lineWidth = 3; g.strokeRect(3, 3, 250, 122);
+        const cols = ['#ef4444','#1e293b','#9333ea','#f97316','#a16207','#eab308','#22c55e','#3b82f6'];
+        cols.forEach((col, i) => {
+          const x = 14 + i * 29;
+          g.fillStyle = col; g.fillRect(x, 68, 20, 44);
+          g.fillStyle = '#94a3b8'; g.fillRect(x + 4, 16, 12, 42);
+        });
+        return new THREE.CanvasTexture(c);
+      }
+      const pinStickerTex = createPinStickerTexture();
+
+      function createQcTexture() {
+        const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+        const g = c.getContext('2d');
+        g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fillStyle = '#16a34a'; g.fill();
+        g.strokeStyle = '#86efac'; g.lineWidth = 4; g.stroke();
+        g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.font = 'bold 28px sans-serif'; g.fillText('QC', 64, 42);
+        g.font = 'bold 26px sans-serif'; g.fillText('PASS', 64, 70);
+        g.font = 'bold 22px sans-serif'; g.fillText('02', 64, 96);
+        return new THREE.CanvasTexture(c);
+      }
+      const qcTex = createQcTexture();
+
+      function createRunzeLogoTexture() {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+        const g = c.getContext('2d');
+        g.beginPath(); g.arc(128, 128, 122, 0, Math.PI * 2); g.fillStyle = '#1d4ed8'; g.fill();
+        g.strokeStyle = '#93c5fd'; g.lineWidth = 6; g.stroke();
+        g.beginPath(); g.arc(128, 128, 56, 0, Math.PI * 2); g.fillStyle = '#0ea5e9'; g.fill();
+        g.fillStyle = '#ffffff'; g.font = 'bold 74px sans-serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('R', 128, 132);
+        g.fillStyle = '#e0f2fe'; g.font = 'bold 24px "Microsoft YaHei", sans-serif';
+        g.fillText('润泽流体', 128, 42);
+        g.font = 'bold 17px monospace';
+        g.fillText('RUNZE FLUID', 128, 214);
+        return new THREE.CanvasTexture(c);
+      }
+      const runzeLogoTex = createRunzeLogoTexture();
+
+      function addLBracketAndMotor(cx, cz, idLabel, subLabel) {
+        const grp = new THREE.Group();
+        grp.position.set(cx, BOARD_Y, cz);
+
+        // L 型黑色金属固定座（底翼板 + 后竖板 + 加强筋 + 4 颗银色 M4 内六角螺丝）
+        const basePlate = makeMesh(new THREE.BoxGeometry(64, 4, 56), matBlackAnodized);
+        basePlate.position.set(0, 2, 0); grp.add(basePlate);
+        const backWall = makeMesh(new THREE.BoxGeometry(46, 48, 4), matBlackAnodized);
+        backWall.position.set(0, 26, -23.5); grp.add(backWall);
+        const gusset = makeMesh(new THREE.BoxGeometry(4, 14, 10), matBlackAnodized);
+        gusset.position.set(20, 9, -18); grp.add(gusset);
+        const gusset2 = gusset.clone(); gusset2.position.x = -20; grp.add(gusset2);
+        [[-26,-22],[26,-22],[-26,22],[26,22]].forEach(([bx, bz]) => {
+          const bolt = makeMesh(new THREE.CylinderGeometry(2.4, 2.4, 3, 12), matSilverMetal);
+          bolt.position.set(bx, 5.2, bz); grp.add(bolt);
+        });
+
+        // ZDT_X42S 本体 (42×54×42 mm, 坐于底翼板 y=4 上 -> 顶面 y=58)
+        const body = makeMesh(new THREE.BoxGeometry(42, 54, 42), matBlackAnodized);
+        body.position.set(0, 31, 0); grp.add(body);
+        const stator = makeMesh(new THREE.BoxGeometry(43.2, 22, 43.2), matDarkMetal);
+        stator.position.set(0, 31, 0); grp.add(stator);
+        const cap = makeMesh(new THREE.BoxGeometry(40, 3, 40), matBlackAnodized);
+        cap.position.set(0, 59.5, 0); grp.add(cap);
+
+        // 前侧面 (+Z)：8 色引脚定义标贴 + 底部 8pin 白色排线座 (与实物图 4 一致)
+        const sticker = makeMesh(new THREE.PlaneGeometry(24, 14), new THREE.MeshBasicMaterial({ map: pinStickerTex }), false, false);
+        sticker.position.set(0, 22, 21.3); grp.add(sticker);
+        const sock = makeMesh(new THREE.BoxGeometry(22, 6, 4.5), matWhitePlastic);
+        sock.position.set(0, 10, 22.2); grp.add(sock);
+
+        // 右侧面 (+X)：OLED 小屏幕 + 3 个实体按键
+        const oledBezel = makeMesh(new THREE.BoxGeometry(2, 16, 28), matDarkMetal);
+        oledBezel.position.set(21.5, 41, 0); grp.add(oledBezel);
+        const oledScreen = makeMesh(
+          new THREE.PlaneGeometry(24, 12),
+          new THREE.MeshBasicMaterial({ map: createOledTexture(idLabel, subLabel) }),
+          false, false
+        );
+        oledScreen.rotation.y = Math.PI / 2;
+        oledScreen.position.set(22.7, 41, 0); grp.add(oledScreen);
+        [-8, 0, 8].forEach(kz => {
+          const btn = makeMesh(new THREE.CylinderGeometry(2.0, 2.0, 2.2, 12), matSilverMetal);
+          btn.rotation.z = Math.PI / 2;
+          btn.position.set(21.8, 26, kz); grp.add(btn);
+        });
+
+        // 左侧面 (-X)：绿色圆形 QC PASS 02 贴纸 + 双白色 4pin 插座 + 4 根红/黑/蓝/绿弯曲相线 (与实物图 3 一致)
+        const qcDisc = makeMesh(new THREE.CircleGeometry(6.8, 20), new THREE.MeshBasicMaterial({ map: qcTex }), false, false);
+        qcDisc.rotation.y = -Math.PI / 2;
+        qcDisc.position.set(-21.8, 34, 0); grp.add(qcDisc);
+        const pSockTop = makeMesh(new THREE.BoxGeometry(4.5, 5.5, 17), matWhitePlastic);
+        pSockTop.position.set(-22, 21, 0); grp.add(pSockTop);
+        const pSockBot = makeMesh(new THREE.BoxGeometry(4.5, 5.5, 17), matWhitePlastic);
+        pSockBot.position.set(-22, 9, 0); grp.add(pSockBot);
+        [0xef4444, 0x18181b, 0x2563eb, 0x22c55e].forEach((col, i) => {
+          const pz = -6 + i * 4;
+          const pc = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-22, 20, pz),
+            new THREE.Vector3(-29, 15, pz),
+            new THREE.Vector3(-22, 10, pz),
+          ]);
+          grp.add(makeMesh(new THREE.TubeGeometry(pc, 12, 1.0, 6, false), new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 }), false, false));
+        });
+
+        scene.add(grp);
+        return grp;
+      }
+
+      addLBracketAndMotor(215, -95, 'ID:01', 'PUMP');
+      addLBracketAndMotor(215, 82, 'ID:02', 'DISK');
+
+      // ---- 实物级润泽流体 42 蠕动泵头 (亮黑注塑外壳 + 润泽蓝底R标 + 3白滚轮 + 前中十字螺丝 + 左右管槽 + 右侧不锈钢拉杆) ----
+      const matGlossBlack = new THREE.MeshPhysicalMaterial({ color: 0x12141a, roughness: 0.16, metalness: 0.15, clearcoat: 0.9, clearcoatRoughness: 0.12 });
+      const pumpGroup = new THREE.Group();
+      pumpGroup.position.set(215, BOARD_Y + 61, -95);
+      scene.add(pumpGroup);
+
+      // 方形亮黑底座 (56×10×56) + 四角沉头安装孔
+      const pumpBase = makeMesh(new THREE.BoxGeometry(56, 10, 56), matGlossBlack);
+      pumpBase.position.y = 5; pumpGroup.add(pumpBase);
+      [[-22,-22],[22,-22],[-22,22],[22,22]].forEach(([hx, hz]) => {
+        const hole = makeMesh(new THREE.CylinderGeometry(3.2, 3.2, 0.8, 16), new THREE.MeshBasicMaterial({ color: 0x05070b }), false, false);
+        hole.position.set(hx, 10.2, hz); pumpGroup.add(hole);
+      });
+      const pumpWell = makeMesh(new THREE.CylinderGeometry(21, 21, 1.5, 28), new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.7 }));
+      pumpWell.position.set(0, 10.2, -2); pumpGroup.add(pumpWell);
+
+      // 旋转转子组 (3 个高白 POM 滚轮 + 亮黑转子盖 + 金属银环 + 润泽流体蓝底 R 标)
+      const pumpRotor = new THREE.Group();
+      pumpRotor.position.set(0, 10, -2);
+      pumpGroup.add(pumpRotor);
+      pumpRotor.add(makeMesh(new THREE.CylinderGeometry(16, 16, 2.5, 24), matDarkMetal));
+      for (let k = 0; k < 3; k++) {
+        const a = (k * Math.PI * 2) / 3;
+        const roller = makeMesh(new THREE.CylinderGeometry(4.8, 4.8, 13.5, 20), matWhitePlastic);
+        roller.position.set(Math.cos(a) * 11, 7.5, Math.sin(a) * 11);
+        pumpRotor.add(roller);
+      }
+      const rotorCap = makeMesh(new THREE.CylinderGeometry(17.5, 17.5, 4.2, 32), matGlossBlack);
+      rotorCap.position.y = 16.0; pumpRotor.add(rotorCap);
+      const silverRing = makeMesh(new THREE.TorusGeometry(15.2, 1.0, 12, 32), matSilverMetal);
+      silverRing.rotation.x = Math.PI / 2; silverRing.position.y = 18.2; pumpRotor.add(silverRing);
+      const rBadge = makeMesh(
+        new THREE.CircleGeometry(14.5, 32),
+        new THREE.MeshBasicMaterial({ map: runzeLogoTex }),
+        false, false
+      );
+      rBadge.rotation.x = -Math.PI / 2;
+      rBadge.position.y = 18.35; pumpRotor.add(rBadge);
+
+      // 前侧带十字螺丝的管槽压块：固定在蠕动泵主体上（开盖时不随盖子转动，始终夹紧硅胶管）
+      const fixedFrontL = makeMesh(new THREE.BoxGeometry(10.5, 14, 18), matGlossBlack);
+      fixedFrontL.position.set(-22.75, 17, 19); pumpGroup.add(fixedFrontL);
+      const fixedFrontM = makeMesh(new THREE.BoxGeometry(17, 14, 18), matGlossBlack);
+      fixedFrontM.position.set(0, 17, 19); pumpGroup.add(fixedFrontM);
+      const fixedFrontR = makeMesh(new THREE.BoxGeometry(10.5, 14, 18), matGlossBlack);
+      fixedFrontR.position.set(22.75, 17, 19); pumpGroup.add(fixedFrontR);
+      // 亮银拉丝不锈钢材质 (在深色场景下依然明亮清晰)
+      const matBrightStainless = new THREE.MeshStandardMaterial({
+        color: 0xf1f5f9,
+        emissive: 0x475569,
+        emissiveIntensity: 0.35,
+        roughness: 0.24,
+        metalness: 0.45,
+      });
+      // 居中亮银色十字槽螺丝 (固定在主体前块上)
+      const frontScrew = makeMesh(new THREE.CylinderGeometry(3.6, 3.6, 1.5, 18), matBrightStainless);
+      frontScrew.position.set(0, 24.2, 19); pumpGroup.add(frontScrew);
+      const screwSlot1 = makeMesh(new THREE.BoxGeometry(4.4, 0.5, 0.9), matBlackAnodized, false, false);
+      screwSlot1.position.set(0, 25.0, 19); pumpGroup.add(screwSlot1);
+      const screwSlot2 = makeMesh(new THREE.BoxGeometry(0.9, 0.5, 4.4), matBlackAnodized, false, false);
+      screwSlot2.position.set(0, 25.0, 19); pumpGroup.add(screwSlot2);
+
+      // 活动翻盖压管壳 (两段式真实开合：① 先掰开右侧银色金属卡扣 -> ② 绕左立轴逆时针旋转打开上盖)
+      const hingePin = makeMesh(new THREE.CylinderGeometry(2.6, 2.6, 16, 14), matSteel);
+      hingePin.position.set(-28, 17, 8); pumpGroup.add(hingePin);
+
+      const pumpLidPivot = new THREE.Group();
+      pumpLidPivot.position.set(-28, 17, 8); // 左立轴，紧贴固定前块后方，绕 +Y 逆时针旋转打开
+      pumpGroup.add(pumpLidPivot);
+      // U 形后侧与左右压管盖壳 (避开中央转子圆盖)
+      const lidBack = makeMesh(new THREE.BoxGeometry(56, 14, 12), matGlossBlack);
+      lidBack.position.set(28, 0, -30); pumpLidPivot.add(lidBack);
+      const lidSideL = makeMesh(new THREE.BoxGeometry(10, 14, 28), matGlossBlack);
+      lidSideL.position.set(5, 0, -14); pumpLidPivot.add(lidSideL);
+      const lidSideR = makeMesh(new THREE.BoxGeometry(10, 14, 28), matGlossBlack);
+      lidSideR.position.set(51, 0, -14); pumpLidPivot.add(lidSideR);
+
+      // 右侧独立金属卡扣拨杆组 (开盖第 1 步先向外掰开金属卡扣，再逆时针旋开压管壳)
+      const leverPivot = new THREE.Group();
+      leverPivot.position.set(57.8, -2.0, -24);
+      pumpLidPivot.add(leverPivot);
+      const leverPin = makeMesh(new THREE.CylinderGeometry(2.0, 2.0, 5.5, 12), matBrightStainless);
+      leverPivot.add(leverPin);
+      const lever = makeMesh(new THREE.BoxGeometry(3.2, 4.5, 52), matBrightStainless);
+      lever.position.set(0, 0, 26); leverPivot.add(lever);
+      const leverTip = makeMesh(new THREE.BoxGeometry(5.5, 4.5, 7), matBrightStainless);
+      leverTip.position.set(-1.2, 0, 50); leverPivot.add(leverTip);
+
+      // ---- 500mL 透明玻璃大烧杯 (x=336, z=-108) ----
+      const beakerGrp = new THREE.Group();
+      beakerGrp.position.set(336, BOARD_Y, -108);
+      scene.add(beakerGrp);
+      const beakerLiq = makeMesh(new THREE.CylinderGeometry(38.5, 38.5, 68, 32), matCyanLiq, false, false);
+      beakerLiq.position.y = 36; beakerGrp.add(beakerLiq);
+      const beakerWall = makeMesh(new THREE.CylinderGeometry(42, 42, 106, 36, 1, true), matClearGlass, false, false);
+      beakerWall.position.y = 53; beakerGrp.add(beakerWall);
+      const beakerRim = makeMesh(new THREE.TorusGeometry(42.2, 1.8, 12, 36), matClearGlass, false, false);
+      beakerRim.rotation.x = Math.PI / 2; beakerRim.position.y = 106; beakerGrp.add(beakerRim);
+      const beakerBot = makeMesh(new THREE.CylinderGeometry(42, 42, 3, 36), matClearGlass, false, true);
+      beakerBot.position.y = 1.5; beakerGrp.add(beakerBot);
+
+      // ---- DLE42 10:1 行星减速机 (ID=2 上方, y = BOARD_Y + 61 = 71) ----
+      const gbGrp = new THREE.Group();
+      gbGrp.position.set(215, BOARD_Y + 61, 82);
+      scene.add(gbGrp);
+      const gbFlange = makeMesh(new THREE.BoxGeometry(42, 6, 42), matBlackAnodized);
+      gbFlange.position.y = 3; gbGrp.add(gbFlange);
+      const gbBody = makeMesh(new THREE.CylinderGeometry(20, 20, 24, 28), matSteel);
+      gbBody.position.y = 18; gbGrp.add(gbBody);
+      const gbTop = makeMesh(new THREE.CylinderGeometry(22, 22, 4, 28), matSilverMetal);
+      gbTop.position.y = 32; gbGrp.add(gbTop);
+      const gbShaft = makeMesh(new THREE.CylinderGeometry(4.5, 4.5, 10, 18), matDarkMetal);
+      gbShaft.position.y = 39; gbGrp.add(gbShaft);
+
+      // ---- ② 双层 10 孔转盘 (外圈标出 1~10 数字，#1 为 5mL 棕色瓶，#2~#10 为 3mL 透明西林瓶，可点击定位) ----
+      const turntableGroup = new THREE.Group();
+      turntableGroup.position.set(215, BOARD_Y + 104, 82); // y = 114
+      scene.add(turntableGroup);
+
+      const DISK_R = 64, LAYER_GAP = 22, ORBIT_R = 46.6;
+      const botPlate = makeMesh(new THREE.CylinderGeometry(DISK_R, DISK_R, 4, 48), matDarkMetal);
+      botPlate.position.y = 2; turntableGroup.add(botPlate);
+      const centerHub = makeMesh(new THREE.CylinderGeometry(10, 10, LAYER_GAP, 24), matBlackAnodized);
+      centerHub.position.y = 4 + LAYER_GAP / 2; turntableGroup.add(centerHub);
+
+      for (let p = 0; p < 4; p++) {
+        const pa = (p * Math.PI) / 2 + Math.PI / 4;
+        const post = makeMesh(new THREE.CylinderGeometry(2.6, 2.6, LAYER_GAP, 14), matBrass);
+        post.position.set(Math.cos(pa) * 22, 4 + LAYER_GAP / 2, Math.sin(pa) * 22);
+        turntableGroup.add(post);
+      }
+
+      // 上层带 10 个真实穿透圆孔的磨砂亚克力限位盘 (ExtrudeGeometry 真实挖孔，与 10 个试剂瓶/圆环 100% 几何对齐)
+      const plateShape = new THREE.Shape();
+      plateShape.absarc(0, 0, DISK_R, 0, Math.PI * 2, false);
+      for (let w = 0; w < 10; w++) {
+        const wa = -Math.PI / 2 + (w * Math.PI * 2) / 10;
+        const hx = Math.cos(wa) * ORBIT_R;
+        const hy = -Math.sin(wa) * ORBIT_R; // rotation.x = -PI/2 时 local (x, y, z) -> (x, z, -y)
+        const hole = new THREE.Path();
+        hole.absarc(hx, hy, w === 0 ? 10.2 : 8.6, 0, Math.PI * 2, true);
+        plateShape.holes.push(hole);
+      }
+      const topPlateGeo = new THREE.ExtrudeGeometry(plateShape, {
+        depth: 4,
+        bevelEnabled: true,
+        bevelThickness: 0.4,
+        bevelSize: 0.4,
+        bevelSegments: 2,
+        curveSegments: 36,
+      });
+      const topPlate = new THREE.Mesh(topPlateGeo, matFrostedAcrylic);
+      topPlate.rotation.x = -Math.PI / 2;
+      topPlate.position.y = 4 + LAYER_GAP;
+      topPlate.castShadow = true; topPlate.receiveShadow = true;
+      turntableGroup.add(topPlate);
+
+      function createWellNumberDecal(num, isRinse) {
+        const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+        const g = c.getContext('2d');
+        g.clearRect(0, 0, 64, 64);
+        g.beginPath(); g.arc(32, 32, 24, 0, Math.PI * 2);
+        g.fillStyle = isRinse ? 'rgba(180,83,9,0.92)' : 'rgba(15,23,42,0.85)'; g.fill();
+        g.strokeStyle = isRinse ? '#fcd34d' : '#94a3b8'; g.lineWidth = 3; g.stroke();
+        g.fillStyle = '#f8fafc';
+        g.font = 'bold 30px "Microsoft YaHei", sans-serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(String(num), 32, 33);
+        const tex = new THREE.CanvasTexture(c);
+        const plane = new THREE.Mesh(
+          new THREE.PlaneGeometry(9.5, 9.5),
+          new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
+        );
+        plane.rotation.x = -Math.PI / 2;
+        return plane;
+      }
+
+      // 10 个试剂瓶 + 可点击高亮圆环 + 动态液柱 + 1~10 精准外圈编号
+      const clickableWells = [];
+      const vialLiquidMeshes = [];
+      const wellRingMeshes = [];
+
+      for (let w = 0; w < 10; w++) {
+        const wa = -Math.PI / 2 + (w * Math.PI * 2) / 10;
+        const wx = Math.cos(wa) * ORBIT_R;
+        const wz = Math.sin(wa) * ORBIT_R;
+        const isRinse = (w === 0);
+        const rBody = isRinse ? 9.2 : 7.6;
+        const hBody = isRinse ? 34 : 27;
+        const rNeck = isRinse ? 5.8 : 4.8;
+        const hNeck = isRinse ? 8 : 6.5;
+
+        // 外圈孔位数字 1~10 (与试剂瓶同角度 wa，绝不偏移)
+        const numDecal = createWellNumberDecal(w + 1, isRinse);
+        numDecal.position.set(Math.cos(wa) * (DISK_R - 5.5), 4 + LAYER_GAP + 4.6, Math.sin(wa) * (DISK_R - 5.5));
+        numDecal.userData.wellNo = w + 1;
+        turntableGroup.add(numDecal);
+        clickableWells.push(numDecal);
+
+        // 试剂瓶玻璃外壳
+        const bottle = makeMesh(
+          new THREE.CylinderGeometry(rBody, rBody, hBody, 20),
+          isRinse ? matAmberGlass : matClearGlass, false, false
+        );
+        bottle.position.set(wx, 4 + hBody / 2, wz);
+        bottle.userData.wellNo = w + 1;
+        turntableGroup.add(bottle);
+        clickableWells.push(bottle);
+
+        const neck = makeMesh(
+          new THREE.CylinderGeometry(rNeck, rNeck, hNeck, 16),
+          isRinse ? matAmberGlass : matClearGlass, false, false
+        );
+        neck.position.set(wx, 4 + hBody + hNeck / 2, wz);
+        neck.userData.wellNo = w + 1;
+        turntableGroup.add(neck);
+        clickableWells.push(neck);
+
+        // 瓶内动态液体圆柱 (锚点在瓶底 y=4.5，通过 scale.y 实时升降)
+        const liqGeo = new THREE.CylinderGeometry(rBody - 1.3, rBody - 1.3, hBody - 3, 18);
+        liqGeo.translate(0, (hBody - 3) / 2, 0);
+        const liq = makeMesh(liqGeo, isRinse ? matAmberLiq : matCyanLiq, false, false);
+        liq.position.set(wx, 4.5, wz);
+        liq.scale.y = Math.max(0.001, vialLevels[w]);
+        liq.visible = vialLevels[w] > 0.01;
+        turntableGroup.add(liq);
+        vialLiquidMeshes.push(liq);
+
+        // 孔口高亮指示环
+        const ring = makeMesh(
+          new THREE.TorusGeometry(rBody + 1.4, 0.85, 10, 24),
+          new THREE.MeshBasicMaterial({ color: isRinse ? 0xf59e0b : 0x334155 }),
+          false, false
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(wx, 4 + LAYER_GAP + 4.3, wz);
+        ring.userData.wellNo = w + 1;
+        turntableGroup.add(ring);
+        clickableWells.push(ring);
+        wellRingMeshes.push(ring);
+      }
+
+      // ---- ① 出液管固定立柱支架 (锁在光学底板上，悬臂夹头精准固定出液嘴在 1 号孔正上方) ----
+      const NOZZLE_X = 215, NOZZLE_Z = 82 - ORBIT_R; // (215, 35.4)
+      const standGrp = new THREE.Group();
+      scene.add(standGrp);
+      const standFoot = makeMesh(new THREE.CylinderGeometry(14, 15, 6, 24), matBlackAnodized);
+      standFoot.position.set(132, BOARD_Y + 3, NOZZLE_Z); standGrp.add(standFoot);
+      const standRod = makeMesh(new THREE.CylinderGeometry(4.5, 4.5, 178, 20), matSilverMetal);
+      standRod.position.set(132, BOARD_Y + 92, NOZZLE_Z); standGrp.add(standRod);
+      const standBlock = makeMesh(new THREE.BoxGeometry(16, 16, 16), matBlackAnodized);
+      standBlock.position.set(132, BOARD_Y + 172, NOZZLE_Z); standGrp.add(standBlock);
+      const standArm = makeMesh(new THREE.BoxGeometry(88, 8, 10), matDarkMetal);
+      standArm.position.set(174, BOARD_Y + 172, NOZZLE_Z); standGrp.add(standArm);
+      const nozzleCollet = makeMesh(new THREE.CylinderGeometry(7, 6, 14, 20), matBlackAnodized);
+      nozzleCollet.position.set(NOZZLE_X, BOARD_Y + 170, NOZZLE_Z); standGrp.add(nozzleCollet);
+
+      // ---- ③ 透明硅胶管 (精准插入泵头左右管槽 y=87，内部 U 形绕过 3 滚轮，最高点抬高 20mm 穿过支架夹头) ----
+      const PUMP_SLOT_Y = BOARD_Y + 77; // = 87mm，正对泵头前侧左右管槽中心
+      const suctionCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(336, BOARD_Y + 14, -108),
+        new THREE.Vector3(332, BOARD_Y + 95, -102),
+        new THREE.Vector3(314, BOARD_Y + 128, -88),
+        new THREE.Vector3(276, BOARD_Y + 108, -60),
+        new THREE.Vector3(244, PUMP_SLOT_Y, -54),
+        new THREE.Vector3(228, PUMP_SLOT_Y, -60),
+        new THREE.Vector3(228, PUMP_SLOT_Y, -68), // 笔直插入右侧进液管槽
+      ]);
+      // 泵腔内部 U 形软管 (绕过 3 个白色滚轮，翻开泵盖清晰可见)
+      const innerLoopPts = [new THREE.Vector3(228, PUMP_SLOT_Y, -68), new THREE.Vector3(228, PUMP_SLOT_Y, -82)];
+      for (let i = 0; i <= 16; i++) {
+        const a = 0.25 * Math.PI - (i / 16) * (1.5 * Math.PI);
+        innerLoopPts.push(new THREE.Vector3(215 + Math.cos(a) * 18.2, PUMP_SLOT_Y, -97 + Math.sin(a) * 18.2));
+      }
+      innerLoopPts.push(new THREE.Vector3(202, PUMP_SLOT_Y, -82), new THREE.Vector3(202, PUMP_SLOT_Y, -68));
+      const innerPumpCurve = new THREE.CatmullRomCurve3(innerLoopPts);
+
+      const outletCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(202, PUMP_SLOT_Y, -68), // 从左侧出液管槽笔直伸出
+        new THREE.Vector3(202, PUMP_SLOT_Y, -58),
+        new THREE.Vector3(186, BOARD_Y + 102, -38),
+        new THREE.Vector3(174, BOARD_Y + 154, -4),
+        new THREE.Vector3(192, BOARD_Y + 184, 22), // 抬高 20mm 防碰撞
+        new THREE.Vector3(NOZZLE_X, BOARD_Y + 178, NOZZLE_Z),
+        new THREE.Vector3(NOZZLE_X, BOARD_Y + 156, NOZZLE_Z), // 出液嘴悬停在 5mL 瓶口正上方
+      ]);
+
+      const matTubeOuter = new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.48, roughness: 0.12, clearcoat: 1.0 });
+      const matTubeInner = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 });
+      [suctionCurve, innerPumpCurve, outletCurve].forEach(curve => {
+        scene.add(makeMesh(new THREE.TubeGeometry(curve, 48, 3.1, 12, false), matTubeOuter, false, false));
+        scene.add(makeMesh(new THREE.TubeGeometry(curve, 48, 1.5, 10, false), matTubeInner, false, false));
+      });
+
+      // 管内流动液珠 + 滴液嘴下落水滴
+      const tubeBeads = [];
+      const beadMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+      [suctionCurve, innerPumpCurve, outletCurve].forEach(curve => {
+        for (let i = 0; i < 4; i++) {
+          const b = new THREE.Mesh(new THREE.SphereGeometry(2.3, 10, 10), beadMat);
+          b.userData = { curve, offset: i / 4 };
+          b.visible = false;
+          scene.add(b);
+          tubeBeads.push(b);
+        }
+      });
+      const dropMesh = new THREE.Mesh(new THREE.SphereGeometry(2.8, 12, 12), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      dropMesh.visible = false;
+      scene.add(dropMesh);
+
+      // ---- ③ 左后方 220V 插排 + 黑色长方体 24V 电源适配器 ----
+      const stripGrp = new THREE.Group();
+      stripGrp.position.set(-340, 0, -155);
+      scene.add(stripGrp);
+      stripGrp.add(makeMesh(new THREE.BoxGeometry(62, 4, 104), matSteel)).position.y = 2;
+      const stripBody = makeMesh(new THREE.BoxGeometry(60, 14, 100), matWhitePlastic);
+      stripBody.position.y = 11; stripGrp.add(stripBody);
+      const stripSw = makeMesh(new THREE.BoxGeometry(16, 4, 11), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d }));
+      stripSw.position.set(0, 19, -35); stripGrp.add(stripSw);
+      const plug = makeMesh(new THREE.BoxGeometry(24, 12, 22), matBlackAnodized);
+      plug.position.set(0, 24, 22); stripGrp.add(plug);
+
+      // 黑色长方体 24V 电源盒 (-195, 0, -155)
+      const psuGrp = new THREE.Group();
+      psuGrp.position.set(-195, 0, -155);
+      scene.add(psuGrp);
+      const psuBox = makeMesh(new THREE.BoxGeometry(116, 28, 58), matBlackAnodized);
+      psuBox.position.y = 14; psuGrp.add(psuBox);
+      const psuLed = makeMesh(new THREE.SphereGeometry(2.4, 10, 10), new THREE.MeshBasicMaterial({ color: 0x22c55e }), false, false);
+      psuLed.position.set(42, 28.5, -14); psuGrp.add(psuLed);
+      const bootL = makeMesh(new THREE.BoxGeometry(9, 10, 12), matZipTie); bootL.position.set(-62, 12, 0); psuGrp.add(bootL);
+      const bootR = makeMesh(new THREE.BoxGeometry(9, 9, 10), matZipTie); bootR.position.set(62, 12, 0); psuGrp.add(bootR);
+
+      // 唯一「2进4出」电源分线端子 (-15, 0, -120)
+      const connGrp = new THREE.Group();
+      connGrp.position.set(-15, 0, -120);
+      scene.add(connGrp);
+      const connShell = makeMesh(new THREE.BoxGeometry(44, 16, 34), matFrostedAcrylic);
+      connShell.position.y = 8; connGrp.add(connShell);
+      const barPos = makeMesh(new THREE.BoxGeometry(36, 5, 7), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 }));
+      barPos.position.set(0, 8, -8); connGrp.add(barPos);
+      const barGnd = makeMesh(new THREE.BoxGeometry(36, 5, 7), matDarkMetal);
+      barGnd.position.set(0, 8, 8); connGrp.add(barGnd);
+
+      // ---- 笔记本电脑 + 直插右侧 USB-A 口的数之路 USB 转 RS485 ----
+      const pcGrp = new THREE.Group();
+      pcGrp.position.set(-255, 0, 110);
+      scene.add(pcGrp);
+      const pcBase = makeMesh(new THREE.BoxGeometry(132, 9, 88), matSteel);
+      pcBase.position.y = 4.5; pcGrp.add(pcBase);
+      const kb = makeMesh(new THREE.BoxGeometry(108, 1.2, 42), matBlackAnodized);
+      kb.position.set(0, 9.2, -8); pcGrp.add(kb);
+      const trackpad = makeMesh(new THREE.BoxGeometry(40, 1, 20), matDarkMetal);
+      trackpad.position.set(0, 9.2, 27); pcGrp.add(trackpad);
+
+      // 微倾屏幕盖板
+      const lidGrp = new THREE.Group();
+      lidGrp.position.set(0, 9, -42);
+      lidGrp.rotation.x = -0.16;
+      pcGrp.add(lidGrp);
+      const screenLid = makeMesh(new THREE.BoxGeometry(132, 76, 4.5), matDarkMetal);
+      screenLid.position.set(0, 38, 0); lidGrp.add(screenLid);
+      const scrCanvas = document.createElement('canvas'); scrCanvas.width = 256; scrCanvas.height = 144;
+      const scrCtx = scrCanvas.getContext('2d');
+      const scrTex = new THREE.CanvasTexture(scrCanvas);
+      const screenFace = makeMesh(new THREE.PlaneGeometry(120, 66), new THREE.MeshBasicMaterial({ map: scrTex }), false, false);
+      screenFace.position.set(0, 38, 2.5); lidGrp.add(screenFace);
+
+      function updateLaptopScreen() {
+        scrCtx.fillStyle = '#0f172a'; scrCtx.fillRect(0, 0, 256, 144);
+        scrCtx.strokeStyle = '#3b82f6'; scrCtx.lineWidth = 3; scrCtx.strokeRect(4, 4, 248, 136);
+        scrCtx.fillStyle = '#93c5fd'; scrCtx.font = 'bold 20px monospace'; scrCtx.fillText('1.0.ipynb · COM10', 18, 40);
+        scrCtx.fillStyle = running ? '#4ade80' : '#facc15';
+        scrCtx.font = 'bold 22px "Microsoft YaHei", sans-serif';
+        scrCtx.fillText(running ? `运行中 · #${activeWell} 孔` : `待命中 · #${activeWell} 孔`, 18, 82);
+        scrCtx.fillStyle = '#64748b'; scrCtx.font = '16px monospace'; scrCtx.fillText('115200 bps · Modbus', 18, 118);
+        scrTex.needsUpdate = true;
+      }
+      updateLaptopScreen();
+
+      // 直插在电脑右侧 (x = +66) 的 USB 转 RS485
+      const usbNeck = makeMesh(new THREE.BoxGeometry(6, 6, 14), matSilverMetal);
+      usbNeck.position.set(68, 4.5, 0); pcGrp.add(usbNeck);
+      const usbBody = makeMesh(
+        new THREE.BoxGeometry(50, 13, 24),
+        new THREE.MeshPhysicalMaterial({ color: 0x2563eb, transparent: true, opacity: 0.72, roughness: 0.15, clearcoat: 0.8 })
+      );
+      usbBody.position.set(95, 6.5, 0); pcGrp.add(usbBody);
+      const usbPcb = makeMesh(new THREE.BoxGeometry(40, 3.5, 18), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.5 }));
+      usbPcb.position.set(94, 6, 0); pcGrp.add(usbPcb);
+      const usbTerm = makeMesh(new THREE.BoxGeometry(14, 13, 22), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45 }));
+      usbTerm.position.set(126, 6.5, 0); pcGrp.add(usbTerm);
+      const txLed = makeMesh(new THREE.SphereGeometry(2, 8, 8), new THREE.MeshBasicMaterial({ color: 0x4ade80 }), false, false);
+      txLed.position.set(108, 13.4, -5); pcGrp.add(txLed);
+
+      // ---- ③ 贴桌面直角走线 + 黑色理线扎带 ----
+      const wireMeshes = { pwr: [], '485': [] };
+      function addDesktopWire(ptsArr, colorHex, groupKey, radius = 1.6) {
+        const pts = ptsArr.map(p => new THREE.Vector3(p[0], p[1], p[2]));
+        const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.08);
+        const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.45, metalness: 0.15, transparent: true, opacity: 1.0 });
+        const m = makeMesh(new THREE.TubeGeometry(curve, pts.length * 10, radius, 8, false), mat, true, false);
+        scene.add(m);
+        wireMeshes[groupKey].push(m);
+      }
+
+      function addZipTie(x, y, z, rotY = 0) {
+        const tie = makeMesh(new THREE.TorusGeometry(4.8, 1.3, 8, 18), matZipTie);
+        tie.position.set(x, y, z);
+        tie.rotation.y = rotY;
+        scene.add(tie);
+      }
+
+      // 220V 三脚线 (插排 -> 黑电源盒左端)
+      addDesktopWire([[-340,22,-133],[-295,6,-133],[-295,6,-155],[-258,12,-155]], 0xf59e0b, 'pwr', 2.0);
+      // 24V 红/灰主线 (黑电源盒右端 -> 2进4出端子)
+      addDesktopWire([[-133,12,-158],[-90,5,-158],[-90,5,-128],[-36,8,-128]], 0xef4444, 'pwr', 1.9);
+      addDesktopWire([[-133,12,-152],[-96,5,-152],[-96,5,-112],[-36,8,-112]], 0x94a3b8, 'pwr', 1.9);
+      // 24V 分线 -> ID=1 蠕动泵 & ID=2 转盘 (贴桌面直角)
+      addDesktopWire([[7,8,-128],[65,5,-128],[65,5,-106],[194,20,-106]], 0xef4444, 'pwr', 1.5);
+      addDesktopWire([[7,8,-112],[58,5,-112],[58,5,-96],[194,20,-96]], 0x94a3b8, 'pwr', 1.5);
+      addDesktopWire([[7,8,-124],[45,5,-124],[45,5,72],[194,20,72]], 0xef4444, 'pwr', 1.5);
+      addDesktopWire([[7,8,-108],[38,5,-108],[38,5,80],[194,20,80]], 0x94a3b8, 'pwr', 1.5);
+      // RS485 A+(绿)/B-(蓝) 从直插 USB-485 绿端子 (-122, 6.5, 107/113) 贴桌面直角走线至两台电机
+      addDesktopWire([[-122,6.5,107],[52,5,107],[52,5,-84],[194,20,-84]], 0x22c55e, '485', 1.5);
+      addDesktopWire([[-122,6.5,113],[60,5,113],[60,5,-76],[194,20,-76]], 0x38bdf8, '485', 1.5);
+      addDesktopWire([[-122,6.5,107],[52,5,107],[52,5,90],[194,20,90]], 0x22c55e, '485', 1.5);
+      addDesktopWire([[-122,6.5,113],[60,5,113],[60,5,98],[194,20,98]], 0x38bdf8, '485', 1.5);
+
+      // 黑色理线扎带
+      addZipTie(-93, 5, -142, Math.PI / 2);
+      addZipTie(41, 5, -20, Math.PI / 2);
+      addZipTie(56, 5, 15, Math.PI / 2);
+      addZipTie(-40, 5, 110, 0);
+      addZipTie(125, 12, -90, 0);
+      addZipTie(125, 12, 85, 0);
+
+      window._applyWireFilter3D = function(f) {
+        wireMeshes.pwr.forEach(m => { m.material.opacity = (f === '485') ? 0.12 : 1.0; });
+        wireMeshes['485'].forEach(m => { m.material.opacity = (f === 'pwr') ? 0.12 : 1.0; });
+      };
+
+      // ---- ④ Raycaster 点击任意孔位(#1~#10)直接让转盘转到该孔 ----
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let downPos = { x: 0, y: 0 };
+
+      renderer.domElement.addEventListener('pointerdown', e => { downPos = { x: e.clientX, y: e.clientY }; });
+      renderer.domElement.addEventListener('pointerup', e => {
+        if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(clickableWells, false);
+        if (hits.length > 0) {
+          const w = hits[0].object.userData.wellNo;
+          if (w >= 1 && w <= 10) {
+            if (running) toggleRun(); // 暂停自动流程，切换为手动点选定位
+            activeWell = w;
+            manualTargetDeg = (w - 1) * 36;
+            updateStatusHUD(`🎯 手动点击 -> 旋转至 #${String(w).padStart(2,'0')} 孔 (${manualTargetDeg.toFixed(1)}°)`);
+          }
+        }
+      });
+
+      window._onResize3D = function() {
+        if (!mount.clientWidth || !mount.clientHeight) return;
+        camera.aspect = mount.clientWidth / mount.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(mount.clientWidth, mount.clientHeight);
+      };
+      window.addEventListener('resize', window._onResize3D);
+
+      // ---- Render Loop ----
+      let lastTime = performance.now(), scrTimer = 0;
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dtSec = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+
+        if (mainView === '3d') {
+          stepSimulation(dtSec);
+          if (running) flowT += dtSec * 0.55 * Number(document.getElementById('speed-slider').value) * 0.5;
+
+          // 更新转盘旋转角度 (#1 在 0° 正对出液嘴，顺时针步进 36° 依次对准 #2~#10)
+          turntableGroup.rotation.y = (turntableDeg * Math.PI) / 180;
+          // 两段式开盖动画：① 前 35% 先向外掰开金属卡扣 -> ② 后 65% 逆时针旋转泵盖 (+106°) 打开
+          pumpRotor.rotation.y = -pumpAngle;
+          lidProg += ((lidOpen ? 1 : 0) - lidProg) * 0.11;
+          const latchProg = Math.min(1, lidProg / 0.35);
+          const rotProg = Math.max(0, (lidProg - 0.35) / 0.65);
+          leverPivot.rotation.set(0, latchProg * 0.72, 0);
+          pumpLidPivot.position.set(-28, 17, 8);
+          pumpLidPivot.rotation.set(0, rotProg * 1.85, 0);
+
+          // 更新 10 个瓶内实时液位与当前孔高亮环
+          for (let w = 0; w < 10; w++) {
+            const lvl = vialLevels[w] || 0;
+            vialLiquidMeshes[w].visible = lvl > 0.01;
+            vialLiquidMeshes[w].scale.y = Math.max(0.001, lvl);
+            const isAct = (w + 1) === activeWell;
+            wellRingMeshes[w].material.color.setHex(isAct ? 0x38bdf8 : (w === 0 ? 0xf59e0b : 0x334155));
+          }
+
+          // 更新管内流动液珠 & 滴液水滴
+          const flowing = running && pumpFlowDir !== 0;
+          tubeBeads.forEach(b => {
+            b.visible = flowing;
+            if (flowing) {
+              const raw = flowT * (pumpFlowDir > 0 ? 1.1 : -0.9) + b.userData.offset;
+              const t = ((raw % 1) + 1) % 1;
+              b.position.copy(b.userData.curve.getPointAt(t));
+            }
+          });
+          const dripping = running && pumpFlowDir > 0 && simSteps[simIdx] && (simSteps[simIdx].kind === 'dispense' || simSteps[simIdx].kind === 'preflush');
+          dropMesh.visible = dripping;
+          if (dripping) {
+            dropMesh.position.set(NOZZLE_X, BOARD_Y + 156 - dropPhase * 24, NOZZLE_Z);
+          }
+
+          // TX LED 闪烁与电脑屏幕刷新
+          txLed.material.color.setHex(running && Math.floor(now / 120) % 2 === 0 ? 0x4ade80 : 0x166534);
+          scrTimer += dtSec;
+          if (scrTimer > 0.25) { scrTimer = 0; updateLaptopScreen(); }
+
+          controls.update();
+          renderer.render(scene, camera);
+        }
+      }
+      requestAnimationFrame(animate);
+    }
+
+    resetSim();
+    initThreeScene();
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# Python / Jupyter
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+build/
+dist/
+*.spec
+
+# Large binaries, vendor manuals & reference repo
+release/*.exe
+SMN/
+*.pdf
+LX08A、LX08R、LX08H 驱动和使用手册/
+蠕动泵实物图/
+屏幕截图*.png
+.DS_Store
+Thumbs.db

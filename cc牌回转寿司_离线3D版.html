@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>cc牌回转寿司(3店) — 双 ZDT_X42S 闭环电机 3D/2D 接线与采购总览</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --accent: #22c55e;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 10px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand h1 { font-size: 15.5px; font-weight: 700; }
+    .brand p { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .divider { width: 1px; height: 20px; background: var(--border); margin: 0 2px; }
+    button {
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    button:hover { color: var(--text); border-color: #64748b; }
+    button.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    button.run-on { background: #16a34a; border-color: #16a34a; color: #fff; }
+    button.run-off { background: #dc2626; border-color: #dc2626; color: #fff; }
+    .hidden { display: none !important; }
+
+    .main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 365px;
+      min-height: 0;
+    }
+    @media (max-width: 980px) {
+      .main { grid-template-columns: 1fr; }
+    }
+
+    /* Left Stage */
+    .stage {
+      position: relative;
+      background: radial-gradient(circle at 50% 45%, #162238 0%, #090e1a 100%);
+      min-height: 560px;
+      border-right: 1px solid var(--border);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    #view-3d { position: relative; flex: 1; min-height: 560px; }
+    canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    .hud-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .hud-bottom {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      color: var(--muted);
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill strong { color: var(--text); }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px; }
+    .legend span { display: inline-flex; align-items: center; gap: 4px; color: var(--text); }
+    .swatch { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+
+    /* 2D Schematic View */
+    #view-2d {
+      flex: 1;
+      padding: 16px;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #0b1220;
+    }
+    .svg-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      overflow-x: auto;
+    }
+    .svg-box svg { width: 100%; min-width: 820px; height: auto; display: block; }
+    .wire-2d { transition: opacity 0.2s ease; }
+    .dim { opacity: 0.12 !important; }
+
+    /* Right Unified Sidebar */
+    .sidebar {
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 58px);
+    }
+    .side-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.5);
+    }
+    .side-tabs button { padding: 7px 6px; text-align: center; }
+    .side-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    /* BOM cards */
+    .bom-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .bom-item:hover { border-color: #64748b; }
+    .bom-item.selected {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+    .bom-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+    .bom-name { font-size: 12.5px; font-weight: 700; color: var(--text); }
+    .bom-qty { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(59,130,246,0.18); color: #93c5fd; font-weight: 600; white-space: nowrap; }
+    .bom-spec { font-size: 11.5px; color: var(--muted); line-height: 1.45; margin-bottom: 7px; }
+    .links { display: flex; flex-wrap: wrap; gap: 5px; }
+    .shop-link {
+      text-decoration: none;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 5px;
+      color: #fff;
+    }
+    .shop-link:hover { opacity: 0.85; }
+    .link-tb { background: #ff5000; }
+    .link-jd { background: #e1251b; }
+    .link-off { background: #2563eb; }
+
+    /* Pin table & checklist */
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; background: var(--card); border-radius: 10px; overflow: hidden; }
+    th, td { text-align: left; padding: 8px 9px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 11.5px; background: rgba(15,23,42,0.5); }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; border: 1px solid rgba(255,255,255,0.25); }
+    .badge { font-size: 10.5px; padding: 2px 6px; border-radius: 999px; font-weight: 600; }
+    .b-pwr { background: rgba(239,68,68,0.18); color: #fca5a5; }
+    .b-485 { background: rgba(34,197,94,0.18); color: #86efac; }
+    .b-off { background: rgba(148,163,184,0.16); color: #cbd5e1; }
+    .warn-box {
+      padding: 10px 11px;
+      border-radius: 9px;
+      background: rgba(239,68,68,0.12);
+      border: 1px solid rgba(239,68,68,0.38);
+      color: #fecaca;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .checklist { list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
+    .checklist li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      line-height: 1.45;
+    }
+    .checklist input { margin-top: 3px; accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+    .checklist li.done { opacity: 0.5; text-decoration: line-through; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>🍣 cc牌回转寿司(3店) · 双 ZDT_X42S 闭环电机接线与采购总览</h1>
+      <p>1 台电脑（1 个 USB 口）+ 1 个 24V 电源 → 润泽流体蠕动泵 (ID=1) + 10 孔位双层转盘 (ID=2)</p>
+    </div>
+
+    <div class="toolbar">
+      <button id="tab-3d" class="active" onclick="setMainView('3d')">🧊 3D 交互模拟</button>
+      <button id="tab-2d" onclick="setMainView('2d')">📐 2D 接线原理图</button>
+      <span class="divider"></span>
+
+      <span id="ctrl-3d" class="toolbar">
+        <button id="btn-run" class="run-on" onclick="toggleRun()">⏸ 运转中</button>
+        <button id="btn-lid" onclick="toggleLid()">🔓 翻开泵盖</button>
+        <label class="pill" style="padding:4px 8px;">
+          转速 <input id="speed-slider" type="range" min="1" max="10" value="4" style="width:64px;accent-color:#3b82f6;" />
+        </label>
+      </span>
+
+      <span id="ctrl-2d" class="toolbar hidden">
+        <span class="pill">单端子方案：<strong>1 个 2进4出分电源 · 485 拧线直进 USB</strong></span>
+      </span>
+
+      <span class="divider"></span>
+      <button id="f-all" class="active" onclick="setFilter('all')">全部线</button>
+      <button id="f-pwr" onclick="setFilter('pwr')">只看电源</button>
+      <button id="f-485" onclick="setFilter('485')">只看 485</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <div class="stage">
+      <div id="view-3d">
+        <canvas id="scene"></canvas>
+        <div class="hud-top">
+          <button onclick="setView(-0.22, 0.56, 1.0, 0, 0)">📐 自然立体</button>
+          <button onclick="setView(-0.42, 0.46, 1.75, -180, 60)">🔍 蠕动泵特写</button>
+          <button onclick="setView(-0.35, 0.42, 1.55, -165, -20)">🔍 减速机+双层转盘</button>
+          <button onclick="setView(0, 1.42, 1.02, 0, 0)">⬇ 俯视走线</button>
+          <button onclick="setView(0, 0.22, 1.05, 0, 0)">👁 正面平视</button>
+        </div>
+        <div class="hud-bottom">
+          <div class="pill legend">
+            <span><i class="swatch" style="background:#f59e0b"></i>220V</span>
+            <span><i class="swatch" style="background:#a855f7"></i>USB</span>
+            <span><i class="swatch" style="background:#ef4444"></i>24V+</span>
+            <span><i class="swatch" style="background:#94a3b8"></i>GND</span>
+            <span><i class="swatch" style="background:#22c55e"></i>485 A+</span>
+            <span><i class="swatch" style="background:#38bdf8"></i>485 B-</span>
+          </div>
+          <div class="pill" id="selected-info">选中：<strong>全部元件（点右侧清单高亮）</strong></div>
+        </div>
+      </div>
+
+      <div id="view-2d" class="hidden">
+        <div class="svg-box">
+          <svg viewBox="0 0 1160 475" xmlns="http://www.w3.org/2000/svg">
+            <g class="wire-2d blk-pwr">
+              <rect x="16" y="58" width="128" height="106" rx="12" fill="#1e293b" stroke="#f59e0b" stroke-opacity="0.7" stroke-width="1.6"/>
+              <text x="80" y="88" text-anchor="middle" fill="#fde68a" font-size="14" font-weight="700">220V 插排</text>
+              <text x="80" y="108" text-anchor="middle" fill="#94a3b8" font-size="11.5">市电供电</text>
+              <rect x="32" y="122" width="96" height="24" rx="5" fill="#0f172a"/>
+              <text x="80" y="138" text-anchor="middle" fill="#fbbf24" font-size="11">三脚电源线</text>
+              <line x1="144" y1="112" x2="200" y2="112" stroke="#f59e0b" stroke-width="4" stroke-dasharray="6 3"/>
+              <text x="172" y="103" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="700">220V</text>
+            </g>
+            <g class="wire-2d blk-485">
+              <rect x="16" y="276" width="128" height="160" rx="12" fill="#1e293b" stroke="#a855f7" stroke-opacity="0.8" stroke-width="1.8"/>
+              <rect x="44" y="294" width="72" height="44" rx="5" fill="#0f172a" stroke="#a855f7" stroke-width="1.5"/>
+              <line x1="80" y1="338" x2="80" y2="348" stroke="#a855f7" stroke-width="2.5"/>
+              <line x1="62" y1="348" x2="98" y2="348" stroke="#a855f7" stroke-width="2.5" stroke-linecap="round"/>
+              <text x="80" y="320" text-anchor="middle" fill="#d8b4fe" font-size="10.5" font-family="monospace">1.0.ipynb</text>
+              <text x="80" y="372" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">1 台电脑</text>
+              <text x="80" y="390" text-anchor="middle" fill="#94a3b8" font-size="11">只需 1 个 USB 口</text>
+              <rect x="30" y="400" width="100" height="22" rx="5" fill="#0f172a"/>
+              <text x="80" y="415" text-anchor="middle" fill="#c084fc" font-size="10.5">COMx · 115200</text>
+              <line x1="144" y1="356" x2="200" y2="356" stroke="#a855f7" stroke-width="4.5" stroke-linecap="round"/>
+              <text x="172" y="346" text-anchor="middle" fill="#d8b4fe" font-size="11" font-weight="700">USB 直插</text>
+            </g>
+            <g class="wire-2d blk-pwr">
+              <rect x="200" y="24" width="185" height="175" rx="12" fill="#1e293b" stroke="#ef4444" stroke-opacity="0.6" stroke-width="1.8"/>
+              <text x="292" y="52" text-anchor="middle" fill="#f8fafc" font-size="14.5" font-weight="700">24V 开关电源</text>
+              <text x="292" y="72" text-anchor="middle" fill="#94a3b8" font-size="11.5">推荐 24V 6A~10A</text>
+              <rect x="216" y="88" width="153" height="24" rx="5" fill="#0f172a"/>
+              <text x="292" y="104" text-anchor="middle" fill="#cbd5e1" font-size="11">主线：18AWG 红黑纯铜线</text>
+              <circle cx="372" cy="138" r="7" fill="#ef4444"/>
+              <text x="356" y="143" text-anchor="end" fill="#fca5a5" font-size="13" font-weight="700">V+ (红)</text>
+              <circle cx="372" cy="174" r="7" fill="#64748b"/>
+              <text x="356" y="179" text-anchor="end" fill="#cbd5e1" font-size="13" font-weight="700">GND (黑)</text>
+            </g>
+            <g class="wire-2d blk-485">
+              <rect x="200" y="258" width="185" height="196" rx="12" fill="#1e293b" stroke="#22c55e" stroke-opacity="0.6" stroke-width="1.8"/>
+              <text x="292" y="284" text-anchor="middle" fill="#f8fafc" font-size="14.5" font-weight="700">USB 转 RS485</text>
+              <text x="292" y="303" text-anchor="middle" fill="#94a3b8" font-size="11.5">LX08A(拨到485) / LX08H</text>
+              <circle cx="372" cy="332" r="6" fill="#475569"/>
+              <text x="356" y="336" text-anchor="end" fill="#94a3b8" font-size="11.5">GND (可选共地)</text>
+              <circle cx="372" cy="364" r="7" fill="#38bdf8"/>
+              <text x="356" y="369" text-anchor="end" fill="#7dd3fc" font-size="13" font-weight="700">RX B- (蓝)</text>
+              <circle cx="372" cy="398" r="7" fill="#22c55e"/>
+              <text x="356" y="403" text-anchor="end" fill="#86efac" font-size="13" font-weight="700">TX A+ (绿)</text>
+              <circle cx="372" cy="432" r="6" fill="#7f1d1d" stroke="#ef4444"/>
+              <text x="356" y="436" text-anchor="end" fill="#f87171" font-size="11.5" font-weight="700">5V ✕ 悬空不接!</text>
+            </g>
+            <g class="wire-2d grp-pwr">
+              <path d="M 379 138 L 438 138 L 438 90 L 496 90" fill="none" stroke="#ef4444" stroke-width="3.8" stroke-linecap="round"/>
+              <path d="M 379 174 L 496 174" fill="none" stroke="#94a3b8" stroke-width="3.8" stroke-linecap="round"/>
+              <rect x="484" y="24" width="232" height="186" rx="12" fill="#1e293b" stroke="#f8fafc" stroke-opacity="0.35" stroke-width="1.6"/>
+              <text x="600" y="46" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">唯一「2进4出」端子（专管电源）</text>
+              <rect x="496" y="60" width="208" height="52" rx="7" fill="#ef4444" fill-opacity="0.14" stroke="#ef4444" stroke-dasharray="4 2"/>
+              <text x="600" y="76" text-anchor="middle" fill="#fca5a5" font-size="11" font-weight="700">通道 A：V+ 铜排（内部导通）</text>
+              <line x1="508" y1="90" x2="690" y2="90" stroke="#ef4444" stroke-width="3.8"/>
+              <line x1="660" y1="90" x2="692" y2="80" stroke="#ef4444" stroke-width="3"/>
+              <line x1="660" y1="90" x2="692" y2="100" stroke="#ef4444" stroke-width="3"/>
+              <circle cx="508" cy="90" r="5" fill="#ef4444"/><circle cx="692" cy="80" r="5" fill="#ef4444"/><circle cx="692" cy="100" r="5" fill="#ef4444"/>
+              <text x="600" y="128" text-anchor="middle" fill="#94a3b8" font-size="10.5">── 塑料绝缘隔断（绝不互通）──</text>
+              <rect x="496" y="140" width="208" height="52" rx="7" fill="#64748b" fill-opacity="0.18" stroke="#94a3b8" stroke-dasharray="4 2"/>
+              <text x="600" y="156" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="700">通道 B：GND 铜排（内部导通）</text>
+              <line x1="508" y1="174" x2="690" y2="174" stroke="#94a3b8" stroke-width="3.8"/>
+              <line x1="660" y1="174" x2="692" y2="164" stroke="#94a3b8" stroke-width="3"/>
+              <line x1="660" y1="174" x2="692" y2="184" stroke="#94a3b8" stroke-width="3"/>
+              <circle cx="508" cy="174" r="5" fill="#94a3b8"/><circle cx="692" cy="164" r="5" fill="#94a3b8"/><circle cx="692" cy="184" r="5" fill="#94a3b8"/>
+              <path d="M 697 80 L 800 80 L 800 64 L 912 64" fill="none" stroke="#ef4444" stroke-width="3.2" stroke-linecap="round"/>
+              <path d="M 697 164 L 822 164 L 822 92 L 912 92" fill="none" stroke="#94a3b8" stroke-width="3.2" stroke-linecap="round"/>
+              <path d="M 697 100 L 772 100 L 772 288 L 912 288" fill="none" stroke="#ef4444" stroke-width="3.2" stroke-linecap="round"/>
+              <path d="M 697 184 L 794 184 L 794 316 L 912 316" fill="none" stroke="#94a3b8" stroke-width="3.2" stroke-linecap="round"/>
+            </g>
+            <g id="rs485-mode-1" class="wire-2d grp-485">
+              <rect x="484" y="295" width="232" height="108" rx="10" fill="#0f172a" stroke="#22c55e" stroke-opacity="0.45" stroke-dasharray="5 4"/>
+              <text x="600" y="334" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">无需第 2 个端子</text>
+              <text x="600" y="356" text-anchor="middle" fill="#94a3b8" font-size="11.5">两台电机的绿线(A+)拧成一股</text>
+              <text x="600" y="374" text-anchor="middle" fill="#94a3b8" font-size="11.5">两台电机的蓝线(B-)拧成一股</text>
+              <text x="600" y="392" text-anchor="middle" fill="#86efac" font-size="11.5">直接塞进 USB-485 绿端子拧紧</text>
+              <path d="M 379 398 L 844 398 L 844 158 L 912 158" fill="none" stroke="#22c55e" stroke-width="3" stroke-linecap="round"/>
+              <path d="M 379 398 L 822 398 L 822 382 L 912 382" fill="none" stroke="#22c55e" stroke-width="3" stroke-linecap="round"/>
+              <path d="M 379 364 L 866 364 L 866 186 L 912 186" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+              <path d="M 379 364 L 844 364 L 844 410 L 912 410" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+            </g>
+            <g>
+              <rect x="912" y="20" width="230" height="196" rx="12" fill="#1e293b" stroke="#475569" stroke-width="1.8"/>
+              <text x="1027" y="44" text-anchor="middle" fill="#f8fafc" font-size="13.5" font-weight="700">电机 1 · 蠕动泵 (ID=1)</text>
+              <circle cx="912" cy="64" r="5.5" fill="#ef4444"/><text x="926" y="68" fill="#fca5a5" font-size="12" font-weight="700">V+（红）→ 接电源 +</text>
+              <circle cx="912" cy="92" r="5.5" fill="#94a3b8"/><text x="926" y="96" fill="#cbd5e1" font-size="12" font-weight="700">Gnd（黑）→ 接电源 -</text>
+              <rect x="924" y="106" width="206" height="34" rx="6" fill="#0f172a" stroke="#334155" stroke-dasharray="3 2"/>
+              <text x="1027" y="127" text-anchor="middle" fill="#64748b" font-size="11">Com/En/Stp/Dir (4根) 空着包好</text>
+              <circle cx="912" cy="158" r="5.5" fill="#22c55e"/><text x="926" y="162" fill="#86efac" font-size="12" font-weight="700">R/A/H（绿）→ 接 485 A+</text>
+              <circle cx="912" cy="186" r="5.5" fill="#38bdf8"/><text x="926" y="190" fill="#7dd3fc" font-size="12" font-weight="700">T/B/L（蓝）→ 接 485 B-</text>
+            </g>
+            <g>
+              <rect x="912" y="244" width="230" height="196" rx="12" fill="#1e293b" stroke="#475569" stroke-width="1.8"/>
+              <text x="1027" y="268" text-anchor="middle" fill="#f8fafc" font-size="13.5" font-weight="700">电机 2 · 多孔转盘 (ID=2)</text>
+              <circle cx="912" cy="288" r="5.5" fill="#ef4444"/><text x="926" y="292" fill="#fca5a5" font-size="12" font-weight="700">V+（红）→ 接电源 +</text>
+              <circle cx="912" cy="316" r="5.5" fill="#94a3b8"/><text x="926" y="320" fill="#cbd5e1" font-size="12" font-weight="700">Gnd（黑）→ 接电源 -</text>
+              <rect x="924" y="330" width="206" height="34" rx="6" fill="#0f172a" stroke="#334155" stroke-dasharray="3 2"/>
+              <text x="1027" y="351" text-anchor="middle" fill="#64748b" font-size="11">Com/En/Stp/Dir (4根) 空着包好</text>
+              <circle cx="912" cy="382" r="5.5" fill="#22c55e"/><text x="926" y="386" fill="#86efac" font-size="12" font-weight="700">R/A/H（绿）→ 接 485 A+</text>
+              <circle cx="912" cy="410" r="5.5" fill="#38bdf8"/><text x="926" y="414" fill="#7dd3fc" font-size="12" font-weight="700">T/B/L（蓝）→ 接 485 B-</text>
+            </g>
+          </svg>
+        </div>
+        <div class="warn-box">
+          <strong>⚠ 两条绝对红线：</strong>① <strong>24V 电源线</strong>和 <strong>RS485 通信线</strong>绝不可混插进同一个「2进4出」端子；② 同一个端子内，<strong>V+ 与 GND</strong>（或 <strong>A+ 与 B-</strong>）必须分在两侧独立通道，切勿插在同一侧！
+        </div>
+      </div>
+    </div>
+
+    <aside class="sidebar">
+      <div class="side-tabs">
+        <button id="st-bom" class="active" onclick="setSideTab('bom')">🛒 采购清单</button>
+        <button id="st-pins" onclick="setSideTab('pins')">🎨 排线对照</button>
+        <button id="st-check" onclick="setSideTab('check')">✅ 上电自检</button>
+      </div>
+      <div id="sp-bom" class="side-body">
+        <div id="bom-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+      <div id="sp-pins" class="side-body hidden">
+        <table>
+          <thead><tr><th>丝印</th><th>线色</th><th>去向</th><th>类</th></tr></thead>
+          <tbody>
+            <tr><td><code>V+</code></td><td><span class="dot" style="background:#ef4444"></span>红</td><td>2进4出端子 通道A（24V+）</td><td><span class="badge b-pwr">电源</span></td></tr>
+            <tr><td><code>Gnd</code></td><td><span class="dot" style="background:#1e293b"></span>黑</td><td>2进4出端子 通道B（GND）</td><td><span class="badge b-pwr">电源</span></td></tr>
+            <tr><td><code>R/A/H</code></td><td><span class="dot" style="background:#22c55e"></span>绿</td><td>两台拧成一股 → USB-485 A+</td><td><span class="badge b-485">通信</span></td></tr>
+            <tr><td><code>T/B/L</code></td><td><span class="dot" style="background:#38bdf8"></span>蓝</td><td>两台拧成一股 → USB-485 B-</td><td><span class="badge b-485">通信</span></td></tr>
+            <tr><td><code>Com/En/Stp/Dir</code></td><td><span class="dot" style="background:#a16207"></span>棕橙黄白</td><td>悬空不用（胶布包头）</td><td><span class="badge b-off">空置</span></td></tr>
+          </tbody>
+        </table>
+        <div class="warn-box">
+          <strong>USB 转 485 端注意：</strong><br/>
+          • <strong>LX08A</strong> 侧边拨码先打到 <code>485</code> 再插电脑。<br/>
+          • <strong>5V 端子悬空不接</strong>，仅接 <code>A+</code>、<code>B-</code>（长距离可选加 <code>GND</code>）。<br/>
+          • 两台电机菜单均将 <code>Checksum</code> 改为 <strong>Modbus</strong>，站号分别设 <code>ID=1</code> 和 <code>ID=2</code>。
+        </div>
+      </div>
+      <div id="sp-check" class="side-body hidden">
+        <ul class="checklist">
+          <li onclick="toggleCheck(this)"><input type="checkbox" onclick="event.stopPropagation(); this.parentElement.classList.toggle('done')"/><span>全程<strong>断电接线</strong>，24V 开关电源未插市电，USB 未插电脑。</span></li>
+          <li onclick="toggleCheck(this)"><input type="checkbox" onclick="event.stopPropagation(); this.parentElement.classList.toggle('done')"/><span>用万用表蜂鸣档测 <strong>V+ 与 GND 之间不短路</strong>，轻拉每根线确认卡牢。</span></li>
+          <li onclick="toggleCheck(this)"><input type="checkbox" onclick="event.stopPropagation(); this.parentElement.classList.toggle('done')"/><span>确认 <strong>5V 端子悬空未接</strong>；LX08A 拨码已打到 <strong>485</strong>。</span></li>
+          <li onclick="toggleCheck(this)"><input type="checkbox" onclick="event.stopPropagation(); this.parentElement.classList.toggle('done')"/><span>上电后短按电机 <code>Enter</code>，两台都将 <code>Checksum</code> 改为 <strong>Modbus</strong>（115200）。</span></li>
+          <li onclick="toggleCheck(this)"><input type="checkbox" onclick="event.stopPropagation(); this.parentElement.classList.toggle('done')"/><span>电机 1 站号设 <strong>ID=1</strong>（蠕动泵），电机 2 设 <strong>ID=2</strong>（转盘），再运行 <code>1.0.ipynb</code>。</span></li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    let mainView = '3d', selectedId = null, wireFilter = 'all', running = true, lidOpen = false;
+    function setMainView(v) {
+      mainView = v;
+      document.getElementById('tab-3d').classList.toggle('active', v === '3d');
+      document.getElementById('tab-2d').classList.toggle('active', v === '2d');
+      document.getElementById('view-3d').classList.toggle('hidden', v !== '3d');
+      document.getElementById('view-2d').classList.toggle('hidden', v !== '2d');
+      document.getElementById('ctrl-3d').classList.toggle('hidden', v !== '3d');
+      document.getElementById('ctrl-2d').classList.toggle('hidden', v !== '2d');
+      if (v === '3d') resize();
+    }
+    function setSideTab(t) {
+      ['bom', 'pins', 'check'].forEach(k => {
+        document.getElementById('st-' + k).classList.toggle('active', k === t);
+        document.getElementById('sp-' + k).classList.toggle('hidden', k !== t);
+      });
+    }
+    function setFilter(f) {
+      wireFilter = f;
+      ['all', 'pwr', '485'].forEach(k => document.getElementById('f-' + k).classList.toggle('active', k === f));
+      document.querySelectorAll('.grp-pwr, .blk-pwr').forEach(el => el.classList.toggle('dim', f === '485'));
+      document.querySelectorAll('.grp-485, .blk-485').forEach(el => el.classList.toggle('dim', f === 'pwr'));
+    }
+    function toggleRun() {
+      running = !running;
+      const btn = document.getElementById('btn-run');
+      btn.textContent = running ? '⏸ 运转中' : '▶ 已停止';
+      btn.className = running ? 'run-on' : 'run-off';
+    }
+    function toggleLid() {
+      lidOpen = !lidOpen;
+      const btn = document.getElementById('btn-lid');
+      btn.textContent = lidOpen ? '🔒 合上泵盖' : '🔓 翻开泵盖';
+      btn.classList.toggle('active', lidOpen);
+    }
+    function toggleCheck(li) {
+      const cb = li.querySelector('input'); cb.checked = !cb.checked; li.classList.toggle('done', cb.checked);
+    }
+
+    const BOM = [
+      { id: 'motor', name: '1. ZDT_X42S 第二代闭环步进电机', qty: '× 2 台', spec: 'RS485 版本（带小屏幕和 8pin 排线）。电机 1（ID=1）驱动蠕动泵，电机 2（ID=2）驱动多孔转盘。', links: [{ label: '张大头官方店', url: 'https://shop113302005.taobao.com/', cls: 'link-off' }, { label: '淘宝搜 X42S', url: 'https://s.taobao.com/search?q=ZDT+X42S+%E9%97%AD%E7%8E%AF%E6%AD%A5%E8%BF%9B%E7%94%B5%E6%9C%BA+485', cls: 'link-tb' }] },
+      { id: 'pump', name: '2. 润泽流体 42 蠕动泵头 + 透明硅胶管', qty: '× 1 套', spec: '实物同款：亮黑方形翻盖泵头（3 白色滚轮 + 银色不锈钢侧拨杆，同侧双槽进出管）+ 2×4mm 透明硅胶管。', links: [{ label: '润泽流体官网', url: 'http://www.runzeliuti.com/', cls: 'link-off' }, { label: '淘宝搜 润泽泵头', url: 'https://s.taobao.com/search?q=%E6%B6%A6%E6%B3%BD%E6%B5%81%E4%BD%93+%E8%A0%95%E5%8A%A8%E6%B3%B5+42%E6%AD%A5%E8%BF%9B', cls: 'link-tb' }, { label: '透明硅胶管', url: 'https://s.taobao.com/search?q=%E8%A0%95%E5%8A%A8%E6%B3%B5+%E9%80%8F%E6%98%8E%E7%A1%85%E8%83%B6%E7%AE%A1+2x4', cls: 'link-tb' }] },
+      { id: 'gearbox', name: '3. 张大头 DLE42 行星减速机 (10:1)', qty: '× 1 个', spec: '装在电机 2（ID=2）上方：一级 DLE42 短款圆法兰，减速比 10:1，增大转盘扭矩并提升分度定位精度（注意代码角度需 ×10）。', links: [{ label: '张大头官方店', url: 'https://shop113302005.taobao.com/', cls: 'link-off' }, { label: '淘宝搜 DLE42 10:1', url: 'https://s.taobao.com/search?q=%E5%BC%A0%E5%A4%A7%E5%A4%B4+DLE42+%E8%A1%8C%E6%98%9F%E5%87%8F%E9%80%9F%E6%9C%BA+10%E6%AF%94', cls: 'link-tb' }] },
+      { id: 'turntable', name: '4. 双层多孔转盘 + 3mL 透明试剂瓶', qty: '转盘×1 / 瓶×10', spec: '装在 DLE42 减速机输出轴上方：下层封闭托底、上层 10 个圆孔限位，配套 3mL 耐高温透明西林瓶/试剂瓶 × 10 个。', links: [{ label: '淘宝搜 3ml西林试剂瓶', url: 'https://s.taobao.com/search?q=%E9%80%8F%E6%98%8E%E8%80%90%E9%AB%98%E6%B8%A9+3ml+%E8%AF%95%E5%89%82%E7%93%B6+%E8%A5%BF%E6%9E%97%E7%93%B6', cls: 'link-tb' }, { label: '双层转盘定制', url: 'https://s.taobao.com/search?q=%E4%BA%9A%E5%85%8B%E5%8A%9B+%E5%8F%8C%E5%B1%82+%E5%A4%9A%E5%AD%94%E8%BD%AC%E7%9B%98+%E5%AE%9A%E5%88%B6', cls: 'link-tb' }] },
+      { id: 'usb485', name: '5. 数之路 USB 转 RS485 (LX08A/H)', qty: '× 1 个', spec: 'CH340 芯片，可并联 35 台 485 设备。单 485 选 LX08H，双功能选 LX08A（需先拨到 485）。', links: [{ label: '数之路官网', url: 'http://www.tcpwifi.com/', cls: 'link-off' }, { label: '淘宝搜 LX08H', url: 'https://s.taobao.com/search?q=%E6%95%B0%E4%B9%8B%E8%B7%AF+LX08H+USB%E8%BD%AC485', cls: 'link-tb' }, { label: '京东搜 LX08H', url: 'https://search.jd.com/Search?keyword=%E6%95%B0%E4%B9%8B%E8%B7%AF%20LX08H', cls: 'link-jd' }] },
+      { id: 'psu', name: '6. 24V 开关电源（一拖二共用）', qty: '× 1 个', spec: '推荐 24V 6A~10A（如明纬 LRS-150-24 / LRS-200-24），两台同时启动不掉压。', links: [{ label: '淘宝搜 24V 10A', url: 'https://s.taobao.com/search?q=%E6%98%8E%E7%BA%AC+24V+10A+%E5%BC%80%E5%85%B3%E7%94%B5%E6%BA%90', cls: 'link-tb' }, { label: '京东搜 24V 10A', url: 'https://search.jd.com/Search?keyword=%E6%98%8E%E7%BA%AC%2024V%2010A%20%E5%BC%80%E5%85%B3%E7%94%B5%E6%BA%90', cls: 'link-jd' }] },
+      { id: 'connector', name: '7. T 型免破线快速接线端子 (2进4出)', qty: '× 1 个', spec: '专分 24V 电源（红/黑两通道独立隔离）；两台电机的 485 绿/蓝线直接拧成一股塞进 USB-485 绿端子即可。', links: [{ label: '淘宝搜 奎神2进4出', url: 'https://s.taobao.com/search?q=%E5%A5%8E%E7%A5%9E%E7%94%B5%E5%8A%9B+T%E5%9E%8B%E5%85%8D%E7%A0%B4%E7%BA%BF+2%E8%BF%9B4%E5%87%BA', cls: 'link-tb' }, { label: '京东搜 2进4出', url: 'https://search.jd.com/Search?keyword=T%E5%9E%8B%E5%85%8D%E7%A0%B4%E7%BA%BF%202%E8%BF%9B4%E5%87%BA%E6%8E%A5%E7%BA%BF%E7%AB%AF%E5%AD%90', cls: 'link-jd' }] },
+      { id: 'wires', name: '8. 配套线材（电源线 + 485 双绞线）', qty: '各 2~5 米', spec: '① 18AWG 红黑电源线；② RVSP 2×0.5mm² 屏蔽双绞线；③ 国标三脚 220V 线。', links: [{ label: '18AWG红黑线', url: 'https://s.taobao.com/search?q=18AWG+%E7%BA%A2%E9%BB%91%E7%BA%AF%E9%93%9C%E7%94%B5%E6%BA%90%E7%BA%BF', cls: 'link-tb' }, { label: 'RVSP 2x0.5', url: 'https://s.taobao.com/search?q=RVSP+2x0.5+485%E5%B1%8F%E8%94%BD%E5%8F%8C%E7%BB%9E%E7%BA%BF', cls: 'link-tb' }, { label: '三脚电源线', url: 'https://s.taobao.com/search?q=%E5%9B%BD%E6%A0%87%E4%B8%89%E8%84%9A%E6%8F%92%E5%A4%B4%E7%94%B5%E6%BA%90%E7%BA%BF+%E5%B0%BE%E7%AB%AF%E5%89%A5%E7%BA%BF', cls: 'link-tb' }] },
+      { id: 'pc', name: '9. 上位机电脑（已有）', qty: '× 1 台', spec: '插 1 个 USB 口，运行 1.0.ipynb 即可同时独立或同步控制两台电机。', links: [] }
+    ];
+    function renderBOM() {
+      const box = document.getElementById('bom-list'); box.innerHTML = '';
+      BOM.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'bom-item' + (selectedId === item.id ? ' selected' : '');
+        div.onclick = (e) => {
+          if (e.target.tagName === 'A') return;
+          selectedId = selectedId === item.id ? null : item.id; renderBOM();
+          const found = BOM.find(b => b.id === selectedId);
+          document.getElementById('selected-info').innerHTML = found ? `选中：<strong>${found.name}</strong>` : `选中：<strong>全部元件（点右侧清单高亮）</strong>`;
+        };
+        const linksHtml = item.links.map(l => `<a class="shop-link ${l.cls}" href="${l.url}" target="_blank" rel="noopener noreferrer">🔗 ${l.label}</a>`).join('');
+        div.innerHTML = `<div class="bom-head"><span class="bom-name">${item.name}</span><span class="bom-qty">${item.qty}</span></div><div class="bom-spec">${item.spec}</div>${linksHtml ? `<div class="links">${linksHtml}</div>` : ''}`;
+        box.appendChild(div);
+      });
+    }
+
+    const canvas = document.getElementById('scene'), ctx = canvas.getContext('2d');
+    let yaw = -0.22, pitch = 0.56, zoom = 1.0, panX = 0, panY = 0;
+    let targetYaw = yaw, targetPitch = pitch, targetZoom = zoom, targetPanX = 0, targetPanY = 0;
+    let dragging = false, lastX = 0, lastY = 0, angle = 0, flowT = 0, lidProg = 0;
+    function setView(y, p, z, px = 0, py = 0) { targetYaw = y; targetPitch = p; targetZoom = z; targetPanX = px; targetPanY = py; }
+    function resize() {
+      const r = canvas.parentElement.getBoundingClientRect(); if (!r.width || !r.height) return;
+      const dpr = window.devicePixelRatio || 1; canvas.width = r.width * dpr; canvas.height = r.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize); resize();
+    canvas.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!dragging) return; targetYaw += (e.clientX - lastX) * 0.007;
+      targetPitch = Math.max(0.12, Math.min(1.48, targetPitch + (e.clientY - lastY) * 0.006));
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    canvas.addEventListener('pointerup', () => dragging = false);
+    canvas.addEventListener('wheel', (e) => { e.preventDefault(); targetZoom = Math.max(0.6, Math.min(2.0, targetZoom * (e.deltaY > 0 ? 0.92 : 1.08))); }, { passive: false });
+
+    function project(x, y, z) {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
+      const y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+      const dist = 960, camZ = Math.max(120, dist - z2);
+      const scale = (dist / camZ) * zoom * Math.min(w / 780, h / 500) * 1.02;
+      return { x: w * 0.5 + panX + x1 * scale, y: h * 0.54 + panY - y2 * scale, z: z2, s: scale };
+    }
+    function shade(hex, f) {
+      const c = parseInt(hex.slice(1), 16);
+      return `rgb(${Math.min(255,Math.round(((c>>16)&255)*f))},${Math.min(255,Math.round(((c>>8)&255)*f))},${Math.min(255,Math.round((c&255)*f))})`;
+    }
+    function addBox(list, cx, cy, cz, sx, sy, sz, color, tag, label, alpha = 1) {
+      const hx = sx/2, hy = sy/2, hz = sz/2;
+      const verts = [[cx-hx,cy-hy,cz-hz],[cx+hx,cy-hy,cz-hz],[cx+hx,cy+hy,cz-hz],[cx-hx,cy+hy,cz-hz],[cx-hx,cy-hy,cz+hz],[cx+hx,cy-hy,cz+hz],[cx+hx,cy+hy,cz+hz],[cx-hx,cy+hy,cz+hz]].map(v => project(v[0],v[1],v[2]));
+      const faces = [{idx:[7,6,2,3],l:1.16},{idx:[0,1,5,4],l:0.50},{idx:[4,5,6,7],l:0.94},{idx:[1,0,3,2],l:0.70},{idx:[5,1,2,6],l:0.82},{idx:[0,4,7,3],l:0.78}];
+      const isSel = selectedId && selectedId === tag, isDim = selectedId && selectedId !== tag, boxZ = project(cx,cy,cz).z;
+      faces.forEach(f => {
+        const pts = f.idx.map(i => verts[i]), avgZ = (pts[0].z+pts[1].z+pts[2].z+pts[3].z)/4;
+        const cross = (pts[1].x-pts[0].x)*(pts[2].y-pts[0].y)-(pts[1].y-pts[0].y)*(pts[2].x-pts[0].x);
+        if (cross >= 0 && alpha === 1) return;
+        list.push({ z: avgZ, draw() { ctx.save(); ctx.globalAlpha = isDim ? alpha*0.25 : alpha; ctx.beginPath(); ctx.moveTo(pts[0].x,pts[0].y); for (let i=1;i<4;i++) ctx.lineTo(pts[i].x,pts[i].y); ctx.closePath(); ctx.fillStyle = shade(color, isSel ? f.l*1.2 : f.l); ctx.fill(); ctx.strokeStyle = isSel ? '#60a5fa' : 'rgba(255,255,255,0.18)'; ctx.lineWidth = isSel ? 1.8 : 0.85; ctx.stroke(); ctx.restore(); } });
+      });
+      if (label) {
+        const tc = project(cx, cy+hy+18, cz);
+        list.push({ z: boxZ + 120, draw() { ctx.save(); ctx.globalAlpha = isDim ? 0.3 : 1; ctx.font = `700 ${Math.max(10, Math.round(11*Math.min(1.25,tc.s)))}px "Microsoft YaHei", sans-serif`; const tw = ctx.measureText(label).width; ctx.fillStyle = isSel ? 'rgba(37,99,235,0.94)' : 'rgba(15,23,42,0.86)'; ctx.beginPath(); ctx.roundRect(tc.x-tw/2-6, tc.y-10, tw+12, 19, 5); ctx.fill(); ctx.strokeStyle = isSel ? '#93c5fd' : 'rgba(148,163,184,0.4)'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#f8fafc'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, tc.x, tc.y); ctx.restore(); } });
+      }
+    }
+    function addCylinder(list, cx, cy, cz, r, h, color, tag, segs = 16, alpha = 1.0, zBias = 0) {
+      const topPts = [], botPts = [];
+      for (let i = 0; i < segs; i++) { const a = (i / segs) * Math.PI * 2; topPts.push(project(cx + Math.cos(a) * r, cy + h, cz + Math.sin(a) * r)); botPts.push(project(cx + Math.cos(a) * r, cy, cz + Math.sin(a) * r)); }
+      const isSel = selectedId && selectedId === tag, isDim = selectedId && selectedId !== tag && selectedId !== 'motor';
+      for (let i = 0; i < segs; i++) {
+        const j = (i + 1) % segs, pts = [botPts[i], botPts[j], topPts[j], topPts[i]], avgZ = (pts[0].z + pts[1].z + pts[2].z + pts[3].z) / 4;
+        const light = 0.72 + 0.34 * Math.cos(((i + 0.5) / segs) * Math.PI * 2 - 0.8);
+        list.push({ z: avgZ + zBias, draw() { ctx.save(); ctx.globalAlpha = isDim ? alpha * 0.22 : alpha; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[1].x, pts[1].y); ctx.lineTo(pts[2].x, pts[2].y); ctx.lineTo(pts[3].x, pts[3].y); ctx.closePath(); ctx.fillStyle = shade(color, isSel ? light * 1.15 : light); ctx.fill(); ctx.restore(); } });
+      }
+      const cTop = project(cx, cy + h, cz);
+      list.push({ z: cTop.z + zBias + 1.5, draw() { ctx.save(); ctx.globalAlpha = isDim ? alpha * 0.22 : alpha; ctx.beginPath(); topPts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fillStyle = shade(color, isSel ? 1.24 : 1.12); ctx.fill(); ctx.strokeStyle = isSel ? '#60a5fa' : 'rgba(255,255,255,0.22)'; ctx.lineWidth = 0.9; ctx.stroke(); ctx.restore(); } });
+    }
+    function sampleCurve3D(pts, steps = 10) {
+      if (pts.length < 2) return pts; const out = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+        for (let s = 0; s < steps; s++) {
+          const t = s / steps, t2 = t * t, t3 = t2 * t;
+          out.push([
+            0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+            0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
+            0.5 * ((2 * p1[2]) + (-p0[2] + p2[2]) * t + (2 * p0[2] - 5 * p1[2] + 4 * p2[2] - p3[2]) * t2 + (-p0[2] + 3 * p1[2] - 3 * p2[2] + p3[2]) * t3),
+          ]);
+        }
+      }
+      out.push(pts[pts.length - 1]); return out;
+    }
+    function addBeaker(list, cx, cy, cz, r, h, liquidRatio, tag) {
+      const segs = 24, liqH = h * liquidRatio, isSel = selectedId && selectedId === tag, isDim = selectedId && selectedId !== tag && selectedId !== 'motor';
+      addCylinder(list, cx, cy + 2, cz, r - 3, liqH, '#38bdf8', tag, segs, 0.58, 1);
+      const topPts = [], botPts = [], liqPts = [];
+      for (let i = 0; i < segs; i++) { const a = (i / segs) * Math.PI * 2; topPts.push(project(cx + Math.cos(a) * (r + 1.5), cy + h, cz + Math.sin(a) * (r + 1.5))); botPts.push(project(cx + Math.cos(a) * r, cy, cz + Math.sin(a) * r)); liqPts.push(project(cx + Math.cos(a) * (r - 2.5), cy + 2 + liqH, cz + Math.sin(a) * (r - 2.5))); }
+      const cCenter = project(cx, cy + h * 0.5, cz);
+      list.push({
+        z: cCenter.z + 10,
+        draw() {
+          ctx.save(); ctx.globalAlpha = isDim ? 0.18 : 0.92;
+          for (let i = 0; i < segs; i++) { const j = (i + 1) % segs, spec = Math.pow(Math.max(0, Math.cos(((i + 0.5) / segs) * Math.PI * 2 - 0.9)), 6); ctx.beginPath(); ctx.moveTo(botPts[i].x, botPts[i].y); ctx.lineTo(botPts[j].x, botPts[j].y); ctx.lineTo(topPts[j].x, topPts[j].y); ctx.lineTo(topPts[i].x, topPts[i].y); ctx.closePath(); ctx.fillStyle = isSel ? `rgba(147,197,253,${0.18 + spec * 0.35})` : `rgba(224,242,254,${0.10 + spec * 0.32})`; ctx.fill(); }
+          ctx.beginPath(); botPts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.strokeStyle = 'rgba(203,213,225,0.55)'; ctx.lineWidth = 1.6; ctx.stroke();
+          ctx.beginPath(); liqPts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.strokeStyle = 'rgba(186,230,253,0.85)'; ctx.lineWidth = 1.3; ctx.stroke();
+          ctx.beginPath(); topPts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.strokeStyle = isSel ? '#60a5fa' : 'rgba(241,245,249,0.82)'; ctx.lineWidth = isSel ? 2.4 : 1.8; ctx.stroke();
+          for (let t = 1; t <= 5; t++) { const ty = cy + (h * 0.16) * t, len = t % 2 === 1 ? 0.22 : 0.13, pA = project(cx + Math.cos(1.35 - len) * r, ty, cz + Math.sin(1.35 - len) * r), pB = project(cx + Math.cos(1.35 + len) * r, ty, cz + Math.sin(1.35 + len) * r); ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.strokeStyle = 'rgba(248,250,252,0.72)'; ctx.lineWidth = 1.1; ctx.stroke(); }
+          ctx.restore();
+        }
+      });
+      const lbl = project(cx, cy + h + 18, cz);
+      list.push({ z: cCenter.z + 130, draw() { ctx.save(); ctx.globalAlpha = isDim ? 0.3 : 1; const text = '大烧杯 (500mL)'; ctx.font = `700 ${Math.max(10, Math.round(11 * Math.min(1.25, lbl.s)))}px "Microsoft YaHei", sans-serif`; const tw = ctx.measureText(text).width; ctx.fillStyle = isSel ? 'rgba(37,99,235,0.94)' : 'rgba(14,116,144,0.88)'; ctx.beginPath(); ctx.roundRect(lbl.x - tw / 2 - 6, lbl.y - 10, tw + 12, 19, 5); ctx.fill(); ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#f8fafc'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, lbl.x, lbl.y); ctx.restore(); } });
+    }
+    function addFluidTube(list, pts3, tag, smooth = true) {
+      const proj = (smooth ? sampleCurve3D(pts3, 10) : pts3).map(p => project(p[0],p[1],p[2])), avgZ = proj.reduce((a,p)=>a+p.z,0)/proj.length;
+      const isSel = selectedId && selectedId === tag, isDim = selectedId && selectedId !== tag && selectedId !== 'turntable';
+      list.push({
+        z: avgZ + 38,
+        draw() {
+          ctx.save(); ctx.globalAlpha = isDim ? 0.18 : 0.95;
+          ctx.beginPath(); proj.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)); ctx.strokeStyle = isSel ? 'rgba(125,211,252,0.88)' : 'rgba(226,232,240,0.62)'; ctx.lineWidth = 7.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+          ctx.beginPath(); proj.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)); ctx.strokeStyle = 'rgba(56,189,248,0.58)'; ctx.lineWidth = 3.6; ctx.stroke();
+          if (running) {
+            const segs = proj.length - 1;
+            for (let d=0;d<4;d++) { const t = (flowT*0.85 + d/4) % 1, pos = t*segs, idx = Math.min(segs-1, Math.floor(pos)), f = pos-idx; const px = proj[idx].x + (proj[idx+1].x-proj[idx].x)*f, py = proj[idx].y + (proj[idx+1].y-proj[idx].y)*f; ctx.beginPath(); ctx.arc(px,py,3.0,0,Math.PI*2); ctx.fillStyle = '#e0f2fe'; ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 7; ctx.fill(); }
+          }
+          ctx.restore();
+        }
+      });
+    }
+    function addZDTX42SMotor(list, cx, cy, cz) {
+      const isDim = selectedId && selectedId !== 'motor' && selectedId !== 'pump' && selectedId !== 'gearbox' && selectedId !== 'turntable';
+      addBox(list, cx, cy + 27, cz, 42, 54, 42, '#1e293b', 'motor', null);
+      addBox(list, cx, cy + 55.5, cz, 40, 3, 40, '#0f172a', 'motor', null);
+      addBox(list, cx, cy + 27, cz, 43, 22, 43, '#334155', 'motor', null);
+      addBox(list, cx, cy + 27, cz, 43.6, 16, 43.6, '#27272a', 'motor', null);
+      ['#ef4444', '#18181b', '#2563eb', '#22c55e'].forEach((pc, idx) => {
+        const pz = cz - 6.5 + idx * 4.3, p1 = project(cx - 21, cy + 19, pz), p2 = project(cx - 28, cy + 13, pz), p3 = project(cx - 21, cy + 7, pz);
+        list.push({ z: p2.z + 2, draw() { ctx.save(); ctx.globalAlpha = isDim ? 0.2 : 1; ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.quadraticCurveTo(p2.x, p2.y, p3.x, p3.y); ctx.strokeStyle = pc; ctx.lineWidth = Math.max(1.6, 2.2 * p2.s); ctx.lineCap = 'round'; ctx.stroke(); ctx.restore(); } });
+      });
+      addBox(list, cx - 22, cy + 20, cz, 4.5, 5.5, 17, '#e2e8f0', 'motor', null);
+      addBox(list, cx - 22, cy + 7.5, cz, 4.5, 5.5, 17, '#e2e8f0', 'motor', null);
+      const qcP = project(cx - 22.5, cy + 32, cz);
+      list.push({ z: qcP.z + 3, draw() { ctx.save(); ctx.globalAlpha = isDim ? 0.2 : 0.95; ctx.beginPath(); ctx.arc(qcP.x, qcP.y, Math.max(2.8, 4.2 * qcP.s), 0, Math.PI * 2); ctx.fillStyle = '#22c55e'; ctx.fill(); ctx.restore(); } });
+      addBox(list, cx, cy + 7.5, cz + 22, 22, 6, 4.5, '#f1f5f9', 'motor', null);
+      ['#ef4444','#1e293b','#a16207','#f97316','#eab308','#f8fafc','#22c55e','#3b82f6'].forEach((col, i) => {
+        const px = cx - 8.5 + i * 2.45, pA = project(px, cy + 23, cz + 22.3), pB = project(px, cy + 12.5, cz + 22.3);
+        list.push({ z: pA.z + 2, draw() { ctx.save(); ctx.globalAlpha = isDim ? 0.2 : 0.9; ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.2, 1.8 * pA.s); ctx.stroke(); ctx.restore(); } });
+      });
+    }
+    function addPeristalticPump(list, cx, cy, cz, rot, tag) {
+      const isSel = selectedId && selectedId === tag, isDim = selectedId && selectedId !== tag && selectedId !== 'motor';
+      const baseColor = isSel ? '#1d4ed8' : '#18181b', lidColor = isSel ? '#2563eb' : '#202024';
+      addBox(list, cx, cy + 5, cz, 56, 10, 56, baseColor, tag, null);
+      [[-22,-22],[22,-22],[-22,22],[22,22]].forEach(([ox, oz]) => {
+        const hp = project(cx + ox, cy + 10.3, cz + oz);
+        list.push({ z: hp.z + 4, draw() { ctx.save(); ctx.globalAlpha = isDim ? 0.2 : 1; ctx.beginPath(); ctx.arc(hp.x, hp.y, Math.max(2, 3.1 * hp.s), 0, Math.PI * 2); ctx.fillStyle = '#09090b'; ctx.fill(); ctx.strokeStyle = '#52525b'; ctx.lineWidth = 0.9; ctx.stroke(); ctx.restore(); } });
+      });
+      const wellC = project(cx, cy + 10.2, cz - 2), wellRim = [], innerTube = [[cx + 13, cy + 15, cz + 26]];
+      for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; wellRim.push(project(cx + Math.cos(a) * 21, cy + 10.4, cz - 2 + Math.sin(a) * 21)); }
+      for (let i = 0; i <= 14; i++) { const a = 0.28 * Math.PI - (i / 14) * (1.56 * Math.PI); innerTube.push([cx + Math.cos(a) * 18, cy + 15, cz - 2 + Math.sin(a) * 18]); }
+      innerTube.push([cx - 13, cy + 15, cz + 26]);
+      list.push({ z: wellC.z + 5, draw() { ctx.save(); ctx.globalAlpha = isDim ? 0.2 : 1; ctx.beginPath(); wellRim.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fillStyle = '#09090b'; ctx.fill(); ctx.strokeStyle = '#3f3f46'; ctx.lineWidth = 1.1; ctx.stroke(); ctx.restore(); } });
+      if (lidProg > 0.15) addFluidTube(list, innerTube, tag);
+      addCylinder(list, cx, cy + 10, cz - 2, 16, 2.5, '#27272a', tag, 18, 1.0, 6);
+      for (let k = 0; k < 3; k++) {
+        const a = rot * 1.4 + (k * Math.PI * 2) / 3, rx = cx + Math.cos(a) * 11, rz = cz - 2 + Math.sin(a) * 11;
+        addCylinder(list, rx, cy + 11, rz, 4.6, 13, '#f8fafc', tag, 12, lidProg > 0.05 ? 1.0 : 0.45, 9);
+        const pinP = project(rx, cy + 24.2, rz);
+        list.push({ z: pinP.z + 12, draw() { ctx.save(); ctx.globalAlpha = isDim ? 0.2 : (lidProg > 0.05 ? 1.0 : 0.3); ctx.beginPath(); ctx.arc(pinP.x, pinP.y, Math.max(1.4, 1.8 * pinP.s), 0, Math.PI * 2); ctx.fillStyle = '#94a3b8'; ctx.fill(); ctx.restore(); } });
+      }
+      const capY = cy + 24;
+      addCylinder(list, cx, capY, cz - 2, 17, 3.6, '#18181b', tag, 22, 1.0, 14);
+      const segs = 24, silverRing = [], blueDisc = [];
+      for (let i = 0; i < segs; i++) { const a = rot * 1.4 + (i / segs) * Math.PI * 2; silverRing.push(project(cx + Math.cos(a) * 15.5, capY + 3.8, cz - 2 + Math.sin(a) * 15.5)); blueDisc.push(project(cx + Math.cos(a) * 13.8, capY + 4.0, cz - 2 + Math.sin(a) * 13.8)); }
+      const cCap = project(cx, capY + 4.2, cz - 2), dirTick = project(cx + Math.cos(rot * 1.4) * 9.5, capY + 4.2, cz - 2 + Math.sin(rot * 1.4) * 9.5);
+      list.push({ z: cCap.z + 18, draw() { ctx.save(); ctx.globalAlpha = isDim ? 0.25 : 1; ctx.beginPath(); silverRing.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fillStyle = '#cbd5e1'; ctx.fill(); ctx.beginPath(); blueDisc.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fillStyle = '#2563eb'; ctx.fill(); ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 0.9; ctx.stroke(); ctx.beginPath(); ctx.moveTo(cCap.x, cCap.y); ctx.lineTo(dirTick.x, dirTick.y); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.stroke(); ctx.beginPath(); ctx.arc(cCap.x, cCap.y, Math.max(4.5, 6.5 * cCap.s), 0, Math.PI * 2); ctx.fillStyle = '#0ea5e9'; ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.font = `800 ${Math.max(7.5, Math.round(9 * cCap.s))}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('R', cCap.x, cCap.y); ctx.restore(); } });
+      addBox(list, cx - 26, cy + 16, cz - 25, 7, 11, 7, '#27272a', tag, null);
+      const sx = lidProg * 44, sy = lidProg * 3, la = lidProg > 0.05 ? 0.92 : 1.0;
+      addBox(list, cx + sx, cy + 17 + sy, cz - 10, 56, 13, 35, lidColor, tag, null, la);
+      addBox(list, cx - 21.5 + sx, cy + 16.5 + sy, cz + 17.5, 13, 12, 20, lidColor, tag, null, la);
+      addBox(list, cx + 21.5 + sx, cy + 16.5 + sy, cz + 17.5, 13, 12, 20, lidColor, tag, null, la);
+      addBox(list, cx + sx, cy + 16.5 + sy, cz + 17.5, 16, 12, 20, '#27272a', tag, null, la);
+      const sp = project(cx + sx, cy + 23 + sy, cz + 18);
+      list.push({ z: sp.z + 24, draw() { ctx.save(); ctx.globalAlpha = isDim ? 0.25 : 1; const sr = Math.max(2.8, 3.6 * sp.s); ctx.beginPath(); ctx.arc(sp.x, sp.y, sr, 0, Math.PI * 2); ctx.fillStyle = '#e2e8f0'; ctx.fill(); ctx.strokeStyle = '#64748b'; ctx.lineWidth = 0.9; ctx.stroke(); ctx.beginPath(); ctx.moveTo(sp.x - sr * 0.55, sp.y); ctx.lineTo(sp.x + sr * 0.55, sp.y); ctx.moveTo(sp.x, sp.y - sr * 0.55); ctx.lineTo(sp.x, sp.y + sr * 0.55); ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.1; ctx.stroke(); ctx.restore(); } });
+      addBox(list, cx + 30.2 + sx, cy + 13 + sy, cz + 13, 3.5, 5, 44, '#cbd5e1', tag, null);
+      addBox(list, cx + 30.2 + sx, cy + 13 + sy, cz + 37, 3.5, 3.5, 6, '#94a3b8', tag, null);
+      const lbl = project(cx, capY + 24, cz);
+      list.push({ z: cCap.z + 140, draw() { ctx.save(); ctx.globalAlpha = isDim ? 0.3 : 1; const text = lidOpen ? '润泽蠕动泵（已开盖·3白滚轮）' : '润泽流体 42 蠕动泵 (ID=1)'; ctx.font = `700 ${Math.max(10, Math.round(11 * Math.min(1.25, lbl.s)))}px "Microsoft YaHei", sans-serif`; const tw = ctx.measureText(text).width; ctx.fillStyle = isSel ? 'rgba(37,99,235,0.95)' : 'rgba(29,78,216,0.9)'; ctx.beginPath(); ctx.roundRect(lbl.x - tw / 2 - 6, lbl.y - 10, tw + 12, 19, 5); ctx.fill(); ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#f8fafc'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, lbl.x, lbl.y); ctx.restore(); } });
+    }
+    function addPlanetaryGearbox(list, cx, cy, cz, tag) {
+      const isSel = selectedId && selectedId === tag, isDim = selectedId && selectedId !== tag && selectedId !== 'motor' && selectedId !== 'turntable';
+      addBox(list, cx, cy + 3, cz, 42, 6, 42, '#27272a', tag, null);
+      addCylinder(list, cx, cy + 6, cz, 20, 24, '#94a3b8', tag, 20, 1.0, 2);
+      addCylinder(list, cx, cy + 30, cz, 22, 4, '#cbd5e1', tag, 22, 1.0, 4);
+      addCylinder(list, cx, cy + 34, cz, 4.5, 9, '#64748b', tag, 14, 1.0, 6);
+      const lbl = project(cx + 46, cy + 18, cz);
+      list.push({ z: lbl.z + 125, draw() { ctx.save(); ctx.globalAlpha = isDim ? 0.3 : 1; const text = 'DLE42 减速机 (10:1)'; ctx.font = `700 ${Math.max(9.5, Math.round(10.5 * Math.min(1.2, lbl.s)))}px "Microsoft YaHei", sans-serif`; const tw = ctx.measureText(text).width; ctx.fillStyle = isSel ? 'rgba(37,99,235,0.95)' : 'rgba(51,65,85,0.92)'; ctx.beginPath(); ctx.roundRect(lbl.x - tw/2 - 6, lbl.y - 9, tw + 12, 18, 5); ctx.fill(); ctx.strokeStyle = isSel ? '#93c5fd' : '#94a3b8'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#f8fafc'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, lbl.x, lbl.y); ctx.restore(); } });
+    }
+    function addMultiWellTurntable(list, cx, cy, cz, r, rot, wells, tag) {
+      const slowRot = rot * 0.16, segs = 32, layerGap = 20, topY = cy + layerGap, isSel = selectedId && selectedId === tag, isDim = selectedId && selectedId !== tag && selectedId !== 'motor' && selectedId !== 'gearbox';
+      addCylinder(list, cx, cy, cz, r, 4, '#475569', tag, segs, 0.96, 8);
+      addCylinder(list, cx, cy + 4, cz, 9.5, layerGap, '#334155', tag, 16, 1.0, 10);
+      for (let p = 0; p < 4; p++) { const pa = slowRot + (p * Math.PI) / 2 + Math.PI / 4; addCylinder(list, cx + Math.cos(pa) * (r * 0.34), cy + 4, cz + Math.sin(pa) * (r * 0.34), 2.6, layerGap, '#d97706', tag, 10, 1.0, 11); }
+      const orbit = r * 0.74;
+      for (let w = 0; w < wells; w++) {
+        const wa = slowRot + (w * Math.PI * 2) / wells, wx = cx + Math.cos(wa) * orbit, wz = cz + Math.sin(wa) * orbit;
+        if (w % 2 === 0) addCylinder(list, wx, cy + 4.5, wz, 6.4, 15, '#38bdf8', tag, 10, 0.72, 13);
+        addCylinder(list, wx, cy + 4.2, wz, 7.8, 27, '#e0f2fe', tag, 12, 0.44, 14);
+        addCylinder(list, wx, cy + 31.2, wz, 5.0, 6.5, '#bae6fd', tag, 10, 0.60, 15);
+      }
+      const topPts = [], botPts = [];
+      for (let i = 0; i < segs; i++) { const a = slowRot + (i / segs) * Math.PI * 2; topPts.push(project(cx + Math.cos(a) * r, topY + 4, cz + Math.sin(a) * r)); botPts.push(project(cx + Math.cos(a) * r, topY, cz + Math.sin(a) * r)); }
+      const cTop = project(cx, topY + 4, cz);
+      list.push({
+        z: cTop.z + 24,
+        draw() {
+          ctx.save(); ctx.globalAlpha = isDim ? 0.22 : 0.92;
+          for (let i = 0; i < segs; i++) { const j = (i + 1) % segs; ctx.beginPath(); ctx.moveTo(botPts[i].x, botPts[i].y); ctx.lineTo(botPts[j].x, botPts[j].y); ctx.lineTo(topPts[j].x, topPts[j].y); ctx.lineTo(topPts[i].x, topPts[i].y); ctx.closePath(); ctx.fillStyle = isSel ? '#3b82f6' : '#94a3b8'; ctx.fill(); }
+          ctx.beginPath(); topPts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fillStyle = isSel ? 'rgba(147,197,253,0.72)' : 'rgba(226,232,240,0.68)'; ctx.fill(); ctx.strokeStyle = isSel ? '#60a5fa' : '#cbd5e1'; ctx.lineWidth = isSel ? 2.2 : 1.5; ctx.stroke();
+          for (let w = 0; w < wells; w++) { const wa = slowRot + (w * Math.PI * 2) / wells, wx = cx + Math.cos(wa) * orbit, wz = cz + Math.sin(wa) * orbit, hp = []; for (let s = 0; s < 12; s++) { const ha = (s / 12) * Math.PI * 2; hp.push(project(wx + Math.cos(ha) * 8.8, topY + 4.3, wz + Math.sin(ha) * 8.8)); } ctx.beginPath(); hp.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fillStyle = 'rgba(15,23,42,0.45)'; ctx.fill(); ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.2; ctx.stroke(); }
+          ctx.restore();
+        }
+      });
+      const lbl = project(cx, topY + 34, cz);
+      list.push({ z: cTop.z + 140, draw() { ctx.save(); ctx.globalAlpha = isDim ? 0.3 : 1; const text = `双层转盘 Ø126mm（下封闭/上${wells}孔+3mL瓶）`; ctx.font = `700 ${Math.max(10, Math.round(11 * Math.min(1.25, lbl.s)))}px "Microsoft YaHei", sans-serif`; const tw = ctx.measureText(text).width; ctx.fillStyle = isSel ? 'rgba(37,99,235,0.95)' : 'rgba(180,83,9,0.92)'; ctx.beginPath(); ctx.roundRect(lbl.x - tw/2 - 6, lbl.y - 10, tw + 12, 19, 5); ctx.fill(); ctx.strokeStyle = '#fcd34d'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#f8fafc'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, lbl.x, lbl.y); ctx.restore(); } });
+    }
+    function addWire(list, pts3, color, group, width = 2.8) {
+      const vis = wireFilter === 'all' || wireFilter === group;
+      const isDim = !vis || (selectedId && selectedId !== 'wires' && !((selectedId==='psu'&&group==='pwr')||(selectedId==='usb485'&&group==='485')||(selectedId==='connector')));
+      const proj = pts3.map(p => project(p[0],p[1],p[2])), avgZ = proj.reduce((a,p)=>a+p.z,0)/proj.length;
+      list.push({
+        z: avgZ + 4,
+        draw() {
+          ctx.save(); ctx.globalAlpha = isDim ? 0.12 : 0.96;
+          ctx.beginPath(); proj.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+          if (!isDim && running) { const segs = proj.length - 1, t = (flowT * (group==='485'?1.4:0.7)) % 1, pos = t * segs, idx = Math.min(segs-1, Math.floor(pos)), f = pos - idx; const px = proj[idx].x + (proj[idx+1].x-proj[idx].x)*f, py = proj[idx].y + (proj[idx+1].y-proj[idx].y)*f; ctx.beginPath(); ctx.arc(px,py,3.4,0,Math.PI*2); ctx.fillStyle = '#fff'; ctx.shadowColor = color; ctx.shadowBlur = 7; ctx.fill(); }
+          ctx.restore();
+        }
+      });
+    }
+    function render() {
+      if (mainView === '3d') {
+        yaw += (targetYaw-yaw)*0.12; pitch += (targetPitch-pitch)*0.12; zoom += (targetZoom-zoom)*0.12;
+        panX += (targetPanX-panX)*0.12; panY += (targetPanY-panY)*0.12; lidProg += ((lidOpen?1:0)-lidProg)*0.14;
+        if (running) { angle += 0.018 * Number(document.getElementById('speed-slider').value); flowT += 0.008; }
+        ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+        ctx.save(); ctx.strokeStyle = 'rgba(148,163,184,0.09)'; ctx.lineWidth = 1;
+        for (let gx=-360;gx<=360;gx+=60){const a=project(gx,-10,-240),b=project(gx,-10,240);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+        for (let gz=-240;gz<=240;gz+=60){const a=project(-360,-10,gz),b=project(360,-10,gz);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+        ctx.restore();
+        const list = [];
+        addBox(list, -300, 6, -120, 56, 22, 76, '#e2e8f0', 'wires', '220V 插排');
+        addBox(list, -165, 18, -120, 138, 34, 86, '#94a3b8', 'psu', '24V 开关电源');
+        addBox(list, -265, 5, 115, 115, 10, 78, '#475569', 'pc', null);
+        addBox(list, -265, 42, 78, 115, 68, 7, '#334155', 'pc', '1台电脑 (1.0.ipynb)');
+        addBox(list, -265, 42, 83, 100, 54, 2, '#1d4ed8', 'pc', null);
+        addBox(list, -125, 7, 110, 68, 14, 26, '#2563eb', 'usb485', 'USB转485 (LX08A/H)', 0.88);
+        addBox(list, -84, 7, 110, 14, 13, 24, '#16a34a', 'usb485', null);
+        addBox(list, 25, 8, -110, 42, 16, 32, '#f8fafc', 'connector', '2进4出端子(电源)', 0.78);
+        addBox(list, 25, 8, -118, 34, 6, 7, '#ef4444', 'connector', null);
+        addBox(list, 25, 8, -102, 34, 6, 7, '#475569', 'connector', null);
+        addZDTX42SMotor(list, 215, 0, -95);
+        addPeristalticPump(list, 215, 57, -95, angle, 'pump');
+        addBeaker(list, 336, 0, -108, 42, 106, 0.65, 'pump');
+        addZDTX42SMotor(list, 215, 0, 82);
+        addPlanetaryGearbox(list, 215, 57, 82, 'gearbox');
+        addMultiWellTurntable(list, 215, 98, 82, 63, angle, 10, 'turntable');
+        addFluidTube(list, [[340, 14, -108], [334, 84, -104], [316, 122, -92], [282, 112, -62], [248, 76, -54], [228, 72, -68]], 'pump');
+        addFluidTube(list, [[202, 72, -68], [186, 86, -38], [178, 124, -4], [194, 152, 22], [215, 148, 35], [215, 138, 35]], 'pump');
+        addWire(list, [[-272,10,-120],[-234,10,-120]], '#f59e0b', 'pwr', 3.4);
+        addWire(list, [[-212,8,110],[-159,8,110]], '#a855f7', '485', 3.6);
+        addWire(list, [[-96,10,-124],[4,9,-118]], '#ef4444', 'pwr', 3.2);
+        addWire(list, [[-96,10,-104],[4,9,-102]], '#94a3b8', 'pwr', 3.2);
+        addWire(list, [[46,9,-118],[135,10,-118],[194,16,-104]], '#ef4444', 'pwr', 2.6);
+        addWire(list, [[46,9,-102],[140,10,-102],[194,16,-92]], '#94a3b8', 'pwr', 2.6);
+        addWire(list, [[46,9,-115],[105,10,-115],[105,10,66],[194,16,74]], '#ef4444', 'pwr', 2.6);
+        addWire(list, [[46,9,-99],[118,10,-99],[118,10,80],[194,16,86]], '#94a3b8', 'pwr', 2.6);
+        addWire(list, [[-77,8,104],[146,10,104],[146,10,-82],[194,16,-84]], '#22c55e', '485', 2.6);
+        addWire(list, [[-77,8,116],[158,10,116],[158,10,-72],[194,16,-74]], '#38bdf8', '485', 2.6);
+        addWire(list, [[-77,8,104],[160,10,104],[194,16,90]], '#22c55e', '485', 2.6);
+        addWire(list, [[-77,8,116],[160,10,116],[194,16,98]], '#38bdf8', '485', 2.6);
+        list.sort((a,b)=>a.z-b.z); list.forEach(i=>i.draw());
+      }
+      requestAnimationFrame(render);
+    }
+    renderBOM();
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
