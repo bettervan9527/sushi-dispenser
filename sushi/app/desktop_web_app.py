@@ -196,14 +196,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     /* High-DPI Vector Turntable Stage */
     .dial-stage {
-      flex: 1; min-height: 290px;
+      flex: 1; min-height: 320px;
       background: radial-gradient(circle at 50% 50%, #151923 0%, #0b0d12 100%);
       border: 1px solid var(--border); border-radius: 11px;
-      display: grid; place-items: center; padding: 10px;
+      display: grid; place-items: center; padding: 12px;
     }
-    .dial-stage svg { width: 100%; max-width: 380px; max-height: 360px; height: auto; }
+    .dial-stage svg { width: 100%; max-width: 460px; max-height: 440px; height: auto; }
     .well-g { cursor: pointer; }
     .well-g:hover .well-ring { stroke: #60a5fa !important; }
+    #dial-rotor { transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1); transform-origin: 0px 0px; }
+    .well-label { transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1); }
 
     /* 10-Well Pill Grid */
     .well-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
@@ -255,7 +257,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       </select>
       <label class="chk-pill"><input id="chk-pump" type="checkbox" checked />蠕动泵</label>
       <label class="chk-pill"><input id="chk-disk" type="checkbox" checked />转盘</label>
-      <label class="chk-pill warn"><input id="chk-sim" type="checkbox" />模拟</label>
+      <label class="chk-pill warn"><input id="chk-sim" type="checkbox" onchange="onSimToggle()" />模拟</label>
       <button id="btn-conn" class="btn-primary" onclick="toggleConnect()">连接设备</button>
       <button class="btn-estop" onclick="apiCall('/api/estop')">紧急急停</button>
     </div>
@@ -449,11 +451,29 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   </div>
 
   <script>
-    let curWell = 1, connected = false, simulate = false;
+    let curWell = 1, connected = false, simulate = false, dialBuilt = false, visualDeg = 0;
     let vialFills = [0.6, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     let tasks = [];
 
+    async function ensureSimConnected() {
+      if (!connected && document.getElementById('chk-sim').checked) {
+        await toggleConnect();
+      }
+    }
+
+    async function onSimToggle() {
+      const wantSim = document.getElementById('chk-sim').checked;
+      if (wantSim && !connected) {
+        await toggleConnect();
+      } else if (!wantSim && connected && simulate) {
+        await apiCall('/api/disconnect');
+      }
+    }
+
     async function apiCall(url, body = null) {
+      if (url !== '/api/connect' && url !== '/api/disconnect' && url !== '/api/estop' && url !== '/api/clear_logs') {
+        await ensureSimConnected();
+      }
       const opt = body !== null
         ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
         : { method: 'POST' };
@@ -560,41 +580,76 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         </tr>`).join('');
     }
 
-    function renderDial() {
+    function buildDialOnce() {
       const svg = document.getElementById('dial-svg');
-      const rotRad = ((curWell - 1) * 36 * Math.PI) / 180;
       const R = 140, orbit = 98;
       let ticks = '';
       for (let i = 0; i < 10; i++) {
         const a = -Math.PI / 2 + (i * Math.PI * 2) / 10;
         ticks += `<line x1="${(Math.cos(a)*(R+4)).toFixed(1)}" y1="${(Math.sin(a)*(R+4)).toFixed(1)}" x2="${(Math.cos(a)*(R+11)).toFixed(1)}" y2="${(Math.sin(a)*(R+11)).toFixed(1)}" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>`;
       }
-      let html = `
+      let wellsHtml = '';
+      for (let i = 0; i < 10; i++) {
+        const w = i + 1;
+        const a = -Math.PI / 2 + (i * Math.PI * 2) / 10;
+        const x = Math.cos(a) * orbit, y = Math.sin(a) * orbit;
+        const r = w === 1 ? 24 : 20;
+        wellsHtml += `<g class="well-g" onclick="moveWell(${w})">
+          <circle id="w-ring-${w}" class="well-ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${w===1?'#451a03':'#09090b'}" stroke="${w===1?'#f59e0b':'rgba(255,255,255,0.2)'}" stroke-width="1.4"/>
+          <circle id="w-liq-${w}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="0" fill="${w===1?'rgba(245,158,11,0.55)':'rgba(59,130,246,0.58)'}"/>
+          <g id="w-lbl-${w}" class="well-label" style="transform-origin:${x.toFixed(1)}px ${y.toFixed(1)}px">
+            <text x="${x.toFixed(1)}" y="${(y+(w===1?-2:4)).toFixed(1)}" text-anchor="middle" fill="#f4f4f5" font-size="${w===1?10.5:12}" font-weight="600">${w}</text>
+            ${w===1?`<text x="${x.toFixed(1)}" y="${(y+10).toFixed(1)}" text-anchor="middle" fill="#fcd34d" font-size="8.5">润洗</text>`:''}
+          </g>
+        </g>`;
+      }
+      svg.innerHTML = `
         <defs><radialGradient id="dg" cx="45%" cy="35%" r="70%"><stop offset="0%" stop-color="#272c38"/><stop offset="100%" stop-color="#111318"/></radialGradient></defs>
         ${ticks}
         <polygon points="-8,-160 8,-160 0,-146" fill="#3b82f6"/>
         <text x="0" y="-172" text-anchor="middle" fill="#93c5fd" font-size="11" font-weight="600">滴液嘴 (0°)</text>
-        <circle cx="0" cy="0" r="${R}" fill="url(#dg)" stroke="rgba(255,255,255,0.16)" stroke-width="2"/>
-        <circle cx="0" cy="0" r="${orbit}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 4"/>
+        <g id="dial-rotor">
+          <circle cx="0" cy="0" r="${R}" fill="url(#dg)" stroke="rgba(255,255,255,0.16)" stroke-width="2"/>
+          <circle cx="0" cy="0" r="${orbit}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 4"/>
+          ${wellsHtml}
+        </g>
         <circle cx="0" cy="0" r="30" fill="#09090b" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>
-        <text x="0" y="-2" text-anchor="middle" fill="#f4f4f5" font-size="14" font-weight="700" font-family="Consolas">#${String(curWell).padStart(2,'0')}</text>
-        <text x="0" y="13" text-anchor="middle" fill="#71717a" font-size="10" font-family="Consolas">${((curWell-1)*36).toFixed(0)}°</text>
+        <text id="dial-center-well" x="0" y="-2" text-anchor="middle" fill="#f4f4f5" font-size="14" font-weight="700" font-family="Consolas">#01</text>
+        <text id="dial-center-deg" x="0" y="13" text-anchor="middle" fill="#71717a" font-size="10" font-family="Consolas">0°</text>
       `;
+      dialBuilt = true;
+    }
+
+    function renderDial() {
+      if (!dialBuilt) buildDialOnce();
+      const targetDeg = (curWell - 1) * 36;
+      // 最短路径平滑旋转 (如 #10 -> #1 只转 +36° 而不是倒转 -324°)
+      const curMod = ((visualDeg % 360) + 360) % 360;
+      let diff = targetDeg - curMod;
+      if (diff > 180) diff -= 360;
+      if (diff < -180) diff += 360;
+      visualDeg += diff;
+
+      const rotor = document.getElementById('dial-rotor');
+      if (rotor) rotor.style.transform = `rotate(${-visualDeg}deg)`;
+      document.getElementById('dial-center-well').textContent = `#${String(curWell).padStart(2,'0')}`;
+      document.getElementById('dial-center-deg').textContent = `${targetDeg.toFixed(0)}°`;
+
       for (let i = 0; i < 10; i++) {
-        const w = i + 1;
-        const a = -Math.PI / 2 + (i * Math.PI * 2) / 10 - rotRad;
-        const x = Math.cos(a) * orbit, y = Math.sin(a) * orbit;
-        const r = w === 1 ? 24 : 20, act = w === curWell;
-        const f = Math.min(1, Math.max(0, vialFills[i] || 0));
-        const liqR = f > 0.02 ? Math.max(5, (r - 3) * Math.sqrt(f)) : 0;
-        html += `<g class="well-g" onclick="moveWell(${w})">
-          <circle class="well-ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${w===1?'#451a03':'#09090b'}" stroke="${act?'#3b82f6':(w===1?'#f59e0b':'rgba(255,255,255,0.2)')}" stroke-width="${act?3:1.4}"/>
-          ${liqR>0?`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${liqR.toFixed(1)}" fill="${w===1?'rgba(245,158,11,0.55)':'rgba(59,130,246,0.55)'}"/>`:''}
-          <text x="${x.toFixed(1)}" y="${(y+(w===1?-2:4)).toFixed(1)}" text-anchor="middle" fill="#f4f4f5" font-size="${w===1?10.5:12}" font-weight="600">${w}</text>
-          ${w===1?`<text x="${x.toFixed(1)}" y="${(y+10).toFixed(1)}" text-anchor="middle" fill="#fcd34d" font-size="8.5">润洗</text>`:''}
-        </g>`;
+        const w = i + 1, r = w === 1 ? 24 : 20, act = w === curWell;
+        const ring = document.getElementById(`w-ring-${w}`);
+        const liq = document.getElementById(`w-liq-${w}`);
+        const lbl = document.getElementById(`w-lbl-${w}`);
+        if (ring) {
+          ring.setAttribute('stroke', act ? '#3b82f6' : (w === 1 ? '#f59e0b' : 'rgba(255,255,255,0.2)'));
+          ring.setAttribute('stroke-width', act ? '3.2' : '1.4');
+        }
+        if (liq) {
+          const f = Math.min(1, Math.max(0, vialFills[i] || 0));
+          liq.setAttribute('r', f > 0.02 ? Math.max(5, (r - 3) * Math.sqrt(f)).toFixed(1) : '0');
+        }
+        if (lbl) lbl.style.transform = `rotate(${visualDeg}deg)`;
       }
-      svg.innerHTML = html;
 
       const strip = document.getElementById('well-strip');
       strip.innerHTML = Array.from({ length: 10 }, (_, i) => {
@@ -602,7 +657,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         const cls = 'well-pill' + (w === 1 ? ' rinse' : '') + (w === curWell ? ' active' : '');
         return `<button class="${cls}" onclick="moveWell(${w})"><span>#${String(w).padStart(2,'0')}</span><span class="deg">${w===1?'润洗':((w-1)*36)+'°'}</span></button>`;
       }).join('');
-      document.getElementById('disk-badge').textContent = `当前 #${String(curWell).padStart(2,'0')}${curWell===1?' 润洗瓶':''} · ${((curWell-1)*36).toFixed(1)}°`;
+      document.getElementById('disk-badge').textContent = `当前 #${String(curWell).padStart(2,'0')}${curWell===1?' 润洗瓶':''} · ${targetDeg.toFixed(1)}°`;
     }
 
     async function pollStatus() {

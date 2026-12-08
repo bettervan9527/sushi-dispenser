@@ -18,7 +18,7 @@ const defaultCfg = {
 
 let cfg = { ...defaultCfg, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') };
 let bus = null, pump = null, turntable = null;
-let busy = false, stopFlag = false, isPro = true;
+let busy = false, stopFlag = false, isPro = true, dialBuilt = false, visualDeg = 0;
 let currentWell = 1;
 let vialFills = [0.60, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 let tasks = Array.from({ length: 9 }, (_, i) => ({
@@ -90,10 +90,9 @@ function validateVol(v) {
   return n;
 }
 
-// ---- Render Interactive 10-Well SVG Turntable with Degree Ring & Fill Level ----
-function renderDiskSvg() {
+// ---- Render Interactive 10-Well SVG Turntable with Smooth Rotary Animation ----
+function buildDiskSvgOnce() {
   const svg = $('disk-svg');
-  const rotRad = ((currentWell - 1) * 36 * Math.PI) / 180;
   const R = 138, orbit = 96;
   let ticks = '';
   for (let i = 0; i < 10; i++) {
@@ -102,8 +101,25 @@ function renderDiskSvg() {
     const x2 = Math.cos(ta) * (R + 11), y2 = Math.sin(ta) * (R + 11);
     ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="rgba(148,163,184,0.45)" stroke-width="1.5"/>`;
   }
-
-  let html = `
+  let wells = '';
+  for (let i = 0; i < 10; i++) {
+    const w = i + 1;
+    const a = -Math.PI / 2 + (i * Math.PI * 2) / 10;
+    const x = Math.cos(a) * orbit, y = Math.sin(a) * orbit;
+    const r = w === 1 ? 24 : 20;
+    wells += `
+      <g class="well-node" onclick="window.moveWell(${w})">
+        <title>孔位 #${w} (${((w - 1) * 36).toFixed(0)}°) · 点击直接旋转定位</title>
+        <circle id="wr-${w}" class="w-ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${w === 1 ? '#78350f' : '#090e1a'}" stroke="${w === 1 ? '#f59e0b' : '#475569'}" stroke-width="1.6"/>
+        <circle id="wl-${w}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="0" fill="${w === 1 ? 'rgba(245,158,11,0.65)' : 'rgba(56,189,248,0.68)'}"/>
+        <g id="wt-${w}" class="w-lbl" style="transform-origin:${x.toFixed(1)}px ${y.toFixed(1)}px">
+          <text x="${x.toFixed(1)}" y="${(y + (w === 1 ? -2 : 4)).toFixed(1)}" text-anchor="middle" fill="#f8fafc" font-size="${w === 1 ? 10.5 : 12}" font-weight="700">${w}</text>
+          ${w === 1 ? `<text x="${x.toFixed(1)}" y="${(y + 10).toFixed(1)}" text-anchor="middle" fill="#fde68a" font-size="8.5" font-weight="600">润洗</text>` : ''}
+        </g>
+      </g>
+    `;
+  }
+  svg.innerHTML = `
     <defs>
       <radialGradient id="diskGrad" cx="45%" cy="35%" r="65%">
         <stop offset="0%" stop-color="#334155"/>
@@ -113,36 +129,43 @@ function renderDiskSvg() {
     ${ticks}
     <polygon points="-10,-158 10,-158 0,-142" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1"/>
     <text x="0" y="-170" text-anchor="middle" fill="#7dd3fc" font-size="11.5" font-weight="700">▼ 滴液嘴 (0° 基准)</text>
-    <circle cx="0" cy="0" r="${R}" fill="url(#diskGrad)" stroke="#64748b" stroke-width="2.5"/>
-    <circle cx="0" cy="0" r="${orbit}" fill="none" stroke="rgba(148,163,184,0.16)" stroke-dasharray="4 4"/>
+    <g id="web-dial-rotor">
+      <circle cx="0" cy="0" r="${R}" fill="url(#diskGrad)" stroke="#64748b" stroke-width="2.5"/>
+      <circle cx="0" cy="0" r="${orbit}" fill="none" stroke="rgba(148,163,184,0.16)" stroke-dasharray="4 4"/>
+      ${wells}
+    </g>
     <circle cx="0" cy="0" r="28" fill="#0b1120" stroke="#475569" stroke-width="2"/>
-    <text x="0" y="-2" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700" font-family="Consolas">#${String(currentWell).padStart(2, '0')}</text>
-    <text x="0" y="13" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="Consolas">${wellToAngle(currentWell).toFixed(0)}°</text>
+    <text id="web-c-well" x="0" y="-2" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700" font-family="Consolas">#01</text>
+    <text id="web-c-deg" x="0" y="13" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="Consolas">0°</text>
   `;
+  dialBuilt = true;
+}
+
+function renderDiskSvg() {
+  if (!dialBuilt) buildDiskSvgOnce();
+  const targetDeg = (currentWell - 1) * 36;
+  const curMod = ((visualDeg % 360) + 360) % 360;
+  let diff = targetDeg - curMod;
+  if (diff > 180) diff -= 360;
+  if (diff < -180) diff += 360;
+  visualDeg += diff;
+
+  const rotor = $('web-dial-rotor');
+  if (rotor) rotor.style.transform = `rotate(${-visualDeg}deg)`;
+  $('web-c-well').textContent = `#${String(currentWell).padStart(2, '0')}`;
+  $('web-c-deg').textContent = `${wellToAngle(currentWell).toFixed(0)}°`;
 
   for (let i = 0; i < 10; i++) {
-    const w = i + 1;
-    const a = -Math.PI / 2 + (i * Math.PI * 2) / 10 - rotRad;
-    const x = Math.cos(a) * orbit, y = Math.sin(a) * orbit;
-    const r = w === 1 ? 24 : 20;
-    const isAct = w === currentWell;
+    const w = i + 1, r = w === 1 ? 24 : 20, isAct = w === currentWell;
     const fillPct = Math.min(1, Math.max(0, vialFills[i] || 0));
-    const baseFill = w === 1 ? '#78350f' : '#090e1a';
-    const liqR = fillPct > 0.02 ? Math.max(5, (r - 3) * Math.sqrt(fillPct)) : 0;
-    const liqColor = w === 1 ? 'rgba(245,158,11,0.65)' : 'rgba(56,189,248,0.68)';
-    const stroke = isAct ? '#38bdf8' : (w === 1 ? '#f59e0b' : '#475569');
-    const sw = isAct ? 3.5 : 1.6;
-    html += `
-      <g class="well-node" onclick="window.moveWell(${w})">
-        <title>孔位 #${w} (${((w - 1) * 36).toFixed(0)}°) · 点击直接旋转定位</title>
-        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${baseFill}" stroke="${stroke}" stroke-width="${sw}"/>
-        ${liqR > 0 ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${liqR.toFixed(1)}" fill="${liqColor}"/>` : ''}
-        <text x="${x.toFixed(1)}" y="${(y + (w === 1 ? -2 : 4)).toFixed(1)}" text-anchor="middle" fill="#f8fafc" font-size="${w === 1 ? 10.5 : 12}" font-weight="700">${w}</text>
-        ${w === 1 ? `<text x="${x.toFixed(1)}" y="${(y + 10).toFixed(1)}" text-anchor="middle" fill="#fde68a" font-size="8.5" font-weight="600">润洗</text>` : ''}
-      </g>
-    `;
+    const ring = $(`wr-${w}`), liq = $(`wl-${w}`), lbl = $(`wt-${w}`);
+    if (ring) {
+      ring.setAttribute('stroke', isAct ? '#38bdf8' : (w === 1 ? '#f59e0b' : '#475569'));
+      ring.setAttribute('stroke-width', isAct ? '3.5' : '1.6');
+    }
+    if (liq) liq.setAttribute('r', fillPct > 0.02 ? Math.max(5, (r - 3) * Math.sqrt(fillPct)).toFixed(1) : '0');
+    if (lbl) lbl.style.transform = `rotate(${visualDeg}deg)`;
   }
-  svg.innerHTML = html;
   $('cur-well-badge').textContent = `当前 #${String(currentWell).padStart(2, '0')} · ${wellToAngle(currentWell).toFixed(1)}°`;
   $('d-well').textContent = `#${String(currentWell).padStart(2, '0')}`;
 }
@@ -217,7 +240,10 @@ window.toggleConnect = async () => {
 };
 
 async function runLocked(fn) {
-  if (!bus || !bus.connected) { alert('请先点击右上角「🔌 连接总线」（无硬件可保持勾选「模拟演示」）。'); return; }
+  if ((!bus || !bus.connected) && $('chk-sim').checked) {
+    await window.toggleConnect();
+  }
+  if (!bus || !bus.connected) { alert('请先点击右上角「🔌 连接总线」（无硬件可勾选「模拟演示」）。'); return; }
   if (busy) { alert('当前任务正在执行中，请稍候或点击急停。'); return; }
   busy = true; stopFlag = false;
   try {

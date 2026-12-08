@@ -169,8 +169,10 @@
       border: 1px solid var(--border); border-radius: 12px; padding: 14px; min-height: 375px;
     }
     .disk-wrap svg { width: 100%; max-width: 410px; height: auto; filter: drop-shadow(0 12px 24px rgba(0,0,0,0.45)); }
-    .well-node { cursor: pointer; transition: transform 0.15s ease; }
-    .well-node:hover circle { stroke: #7dd3fc !important; }
+    .well-node { cursor: pointer; }
+    .well-node:hover .w-ring { stroke: #7dd3fc !important; }
+    #web-dial-rotor { transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1); transform-origin: 0px 0px; }
+    .w-lbl { transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1); }
 
     /* Table & Progress */
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
