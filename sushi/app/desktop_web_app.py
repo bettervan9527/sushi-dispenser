@@ -12,6 +12,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from urllib.parse import urlparse
@@ -701,6 +702,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     refreshPorts();
     setInterval(pollStatus, 900);
+    window.addEventListener('beforeunload', () => {
+      try { navigator.sendBeacon('/api/bye', '{}'); } catch (_) {}
+    });
   </script>
 </body>
 </html>
@@ -733,6 +737,8 @@ def launch_desktop_app(edition: str = "lite") -> None:
     )
 
     logs = []
+    heartbeat = {"seen": False, "last": time.monotonic()}
+    closed_evt = threading.Event()
     state = {
         "simulate": False,
         "vial_fills": [0.60] + [0.0] * 9,
@@ -798,6 +804,8 @@ def launch_desktop_app(edition: str = "lite") -> None:
             return json.loads(self.rfile.read(n).decode("utf-8")) if n > 0 else {}
 
         def do_GET(self):
+            heartbeat["seen"] = True
+            heartbeat["last"] = time.monotonic()
             path = urlparse(self.path).path
             if path in ("/", "/index.html"):
                 self.send_response(200)
@@ -952,6 +960,9 @@ def launch_desktop_app(edition: str = "lite") -> None:
                 elif path == "/api/clear_logs":
                     logs.clear()
                     self._json({"ok": True})
+                elif path == "/api/bye":
+                    closed_evt.set()
+                    self._json({"ok": True})
                 else:
                     self._json({"ok": False, "error": "未知接口"}, 404)
             except Exception as exc:
@@ -968,26 +979,42 @@ def launch_desktop_app(edition: str = "lite") -> None:
 
     browser = _find_edge_or_chrome()
     win_size = "1220,760" if is_pro else "1080,720"
+    profile_dir = None
+    proc = None
+    start_ts = time.monotonic()
     if browser:
-        profile_dir = Path(os.environ.get("TEMP", ".")) / f"sushi_app_{edition}"
+        profile_dir = tempfile.mkdtemp(prefix=f"sushi_app_{edition}_")
         proc = subprocess.Popen([
             browser,
             f"--app={url}",
             f"--window-size={win_size}",
             f"--user-data-dir={profile_dir}",
             "--no-first-run",
+            "--no-default-browser-check",
             "--disable-extensions",
+            "--disable-background-mode",
         ])
-        proc.wait()
     else:
         webbrowser.open(url)
-        try:
-            while True:
-                time.sleep(1)
-        except KeyboardInterrupt:
-            pass
+
+    try:
+        while not closed_evt.is_set():
+            time.sleep(0.5)
+            now = time.monotonic()
+            if heartbeat["seen"]:
+                if now - heartbeat["last"] > 6.0:
+                    break
+            else:
+                if proc is not None and proc.poll() is not None and (now - start_ts) > 15.0:
+                    break
+                if proc is None and (now - start_ts) > 60.0:
+                    break
+    except KeyboardInterrupt:
+        pass
 
     if ctrl.connected:
         ctrl.emergency_stop()
         ctrl.disconnect()
     srv.shutdown()
+    if profile_dir:
+        shutil.rmtree(profile_dir, ignore_errors=True)
