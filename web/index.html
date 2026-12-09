@@ -172,7 +172,8 @@
     .well-node { cursor: pointer; }
     .well-node:hover .w-ring { stroke: #7dd3fc !important; }
     #web-dial-rotor { transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1); transform-origin: 0px 0px; }
-    .w-lbl { transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1); }
+    .w-lbl { transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1); pointer-events: none; user-select: none; }
+    .w-lbl text { pointer-events: none; user-select: none; }
 
     /* Table & Progress */
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -209,7 +210,7 @@
       <div class="brand-txt">
         <h1>cc牌回转寿司(3店) · 双电机自动分液控制台</h1>
         <div class="brand-sub">
-          <span class="domain-pill">sushi.vagano.cn</span>
+          <span class="domain-pill">sushi-dispenser.vagano.cn</span>
           <span id="conn-badge" class="conn-pill"><i class="conn-dot"></i><span>未连接</span></span>
         </div>
       </div>
@@ -259,7 +260,7 @@
             <button class="btn-amber" onclick="doZero()">🎯 软清零 (#1=0°)</button>
             <button onclick="moveWell(1)">回 1 号润洗孔</button>
             <button class="btn-blue" onclick="moveNextWell()">下一孔 (+36°)</button>
-            <button class="btn-purple" onclick="runTurntableDemo()">💿 转盘独立演示</button>
+            <button class="btn-purple pro-only" onclick="runTurntableDemo()">💿 转盘独立演示</button>
           </div>
         </div>
 
@@ -400,7 +401,7 @@
         <span style="font-size:12.5px;color:var(--muted);">内嵌 Three.js 3D 运行仿真与 2D 接线原理图</span>
         <a href="./sim3d.html" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;font-size:12.5px;text-decoration:none;font-weight:600;">🔗 新窗口全屏打开 3D 仿真</a>
       </div>
-      <iframe id="sim-iframe" class="sim-frame" src="" title="3D 运行仿真"></iframe>
+      <iframe id="sim-iframe" class="sim-frame" data-src="./sim3d.html" title="3D 运行仿真"></iframe>
     </section>
 
     <!-- TAB 6: RAW MODBUS LOG -->

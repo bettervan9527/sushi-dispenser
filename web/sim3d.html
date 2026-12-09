@@ -526,7 +526,11 @@
       scene.fog = new THREE.FogExp2(0x0b1222, 0.00055);
 
       const camera = new THREE.PerspectiveCamera(38, mount.clientWidth / mount.clientHeight, 1, 3000);
-      camera.position.set(-145, 295, 445);
+      function getFitScale() {
+        return Math.max(1, 1.55 / Math.max(0.75, camera.aspect || 1.5));
+      }
+      const initScale = getFitScale();
+      camera.position.set(15 - 160 * initScale, 295 * initScale, 465 * initScale);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -540,19 +544,20 @@
       const controls = new THREE.OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.07;
-      controls.target.set(35, 58, -10);
+      controls.target.set(15, 58, -10);
       controls.maxPolarAngle = Math.PI * 0.49;
       controls.minDistance = 120;
-      controls.maxDistance = 1150;
+      controls.maxDistance = 1400;
       controls.update();
 
       window.setCamPreset = function(preset) {
+        const s = getFitScale();
         if (preset === 'top') {
-          camera.position.set(20, 620, 40);
-          controls.target.set(20, 20, -10);
+          camera.position.set(15, 680 * s, 45 * s);
+          controls.target.set(15, 20, -10);
         } else {
-          camera.position.set(15, 115, 520);
-          controls.target.set(35, 75, -10);
+          camera.position.set(15, 130 * s, 580 * s);
+          controls.target.set(15, 75, -10);
         }
         controls.update();
       };
@@ -939,7 +944,7 @@
         const tex = new THREE.CanvasTexture(c);
         const plane = new THREE.Mesh(
           new THREE.PlaneGeometry(9.5, 9.5),
-          new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
+          new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide })
         );
         plane.rotation.x = -Math.PI / 2;
         return plane;
@@ -1008,6 +1013,16 @@
         turntableGroup.add(ring);
         clickableWells.push(ring);
         wellRingMeshes.push(ring);
+
+        // 隐形宽容点击碰撞柱（确保俯视/侧视点击孔位或瓶身均 100% 灵敏命中）
+        const hitProxy = new THREE.Mesh(
+          new THREE.CylinderGeometry(12.8, 12.8, 46, 16),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+        );
+        hitProxy.position.set(wx, 25, wz);
+        hitProxy.userData.wellNo = w + 1;
+        turntableGroup.add(hitProxy);
+        clickableWells.push(hitProxy);
       }
 
       // ---- ① 出液管固定立柱支架 (锁在光学底板上，悬臂夹头精准固定出液嘴在 1 号孔正上方) ----
@@ -1216,11 +1231,23 @@
       let downPos = { x: 0, y: 0 };
 
       renderer.domElement.addEventListener('pointerdown', e => { downPos = { x: e.clientX, y: e.clientY }; });
-      renderer.domElement.addEventListener('pointerup', e => {
-        if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+      renderer.domElement.addEventListener('pointermove', e => {
         const rect = renderer.domElement.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        turntableGroup.updateMatrixWorld(true);
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(clickableWells, false);
+        renderer.domElement.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
+      });
+      renderer.domElement.addEventListener('pointerup', e => {
+        if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 10) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        turntableGroup.updateMatrixWorld(true);
         raycaster.setFromCamera(pointer, camera);
         const hits = raycaster.intersectObjects(clickableWells, false);
         if (hits.length > 0) {

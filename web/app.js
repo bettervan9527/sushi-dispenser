@@ -178,7 +178,7 @@ function renderBatchTable() {
       <td style="font-family:Consolas;color:var(--muted);">${((t.well - 1) * 36).toFixed(1)}°</td>
       <td><input type="number" step="0.1" min="0" max="3" value="${t.volume_ml}" style="width:92px;" onchange="window._setTask(${i},'volume_ml',this.value)"/></td>
       <td><input type="number" step="0.1" min="0" value="${t.wait_sec}" style="width:82px;" onchange="window._setTask(${i},'wait_sec',this.value)"/></td>
-      <td id="tsk-st-${i}" style="font-weight:600;color:${t.status.includes('✓') ? '#4ade80' : (t.status.includes('注液') ? '#38bdf8' : '#94a3b8')};">${t.status}</td>
+      <td id="tsk-st-${i}" style="font-weight:600;color:${t.status.includes('✓') ? '#4ade80' : (t.status.includes('注液') ? '#38bdf8' : (t.status.includes('中止') ? '#f87171' : '#94a3b8'))};">${t.status}</td>
     </tr>
   `).join('');
 }
@@ -198,7 +198,9 @@ window.switchTab = (name) => {
   document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + name));
   if (name === 'sim3d') {
     const iframe = $('sim-iframe');
-    if (!iframe.src) iframe.src = './sim3d.html';
+    if (!iframe.getAttribute('src')) {
+      iframe.setAttribute('src', iframe.dataset.src || './sim3d.html');
+    }
   }
 };
 
@@ -366,21 +368,29 @@ window.runBatchTasks = () => runLocked(async () => {
   $('dash-prog').max = $('batch-prog').max = tasks.length;
   $('dash-prog').value = $('batch-prog').value = 0;
 
-  if ($('quick-preflush').checked) {
-    await _moveWell(1, true);
-    if (pump) await pump.move(360 * cfg.revsPerMl * 2.0, cfg.preflushSpeed, 30, false, () => stopFlag);
+  try {
+    if ($('quick-preflush').checked) {
+      await _moveWell(1, true);
+      if (pump) await pump.move(360 * cfg.revsPerMl * 2.0, cfg.preflushSpeed, 30, false, () => stopFlag);
+    }
+    for (let i = 0; i < tasks.length; i++) {
+      const t = tasks[i];
+      t.status = '注液中...'; renderBatchTable();
+      await _moveWell(t.well, true);
+      await _dispense(t.volume_ml, true, true);
+      if (t.wait_sec > 0) await waitInterruptible(t.wait_sec);
+      t.status = '✓ 完成'; renderBatchTable();
+      $('dash-prog').value = $('batch-prog').value = i + 1;
+    }
+    await _moveWell(1, false);
+    log('全部 9 孔批量分液完成！');
+  } catch (err) {
+    tasks.forEach(t => {
+      if (t.status === '注液中...' || t.status === '排队中') t.status = '已中止';
+    });
+    renderBatchTable();
+    throw err;
   }
-  for (let i = 0; i < tasks.length; i++) {
-    const t = tasks[i];
-    t.status = '注液中...'; renderBatchTable();
-    await _moveWell(t.well, true);
-    await _dispense(t.volume_ml, true, true);
-    if (t.wait_sec > 0) await waitInterruptible(t.wait_sec);
-    t.status = '✓ 完成'; renderBatchTable();
-    $('dash-prog').value = $('batch-prog').value = i + 1;
-  }
-  await _moveWell(1, false);
-  log('全部 9 孔批量分液完成！');
 });
 
 window.fillGradient = () => {
@@ -435,6 +445,14 @@ window.releaseStalls = () => runLocked(async () => {
 
 window.emergencyStop = async () => {
   stopFlag = true;
+  let changed = false;
+  tasks.forEach(t => {
+    if (t.status === '注液中...' || t.status === '排队中') {
+      t.status = '已中止';
+      changed = true;
+    }
+  });
+  if (changed) renderBatchTable();
   if (pump) try { await pump.forceStop(); } catch (_) {}
   if (turntable) try { await turntable.forceStop(); } catch (_) {}
   log('!!! 已触发紧急急停 (ID=1 & ID=2) !!!');
@@ -448,6 +466,17 @@ window.exportLogs = () => {
   a.download = 'sushi_modbus_log.txt'; a.click();
 };
 
+$('chk-sim').addEventListener('change', async (e) => {
+  if (e.target.checked) {
+    if (!bus || !bus.connected) await window.toggleConnect();
+  } else if (bus && bus.connected && bus.simulate) {
+    await window.toggleConnect();
+  }
+});
+
 hydrateInputs();
 renderDiskSvg();
 renderBatchTable();
+if ($('chk-sim').checked) {
+  window.toggleConnect();
+}

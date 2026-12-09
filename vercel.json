@@ -2,7 +2,6 @@
   "version": 2,
   "buildCommand": "",
   "outputDirectory": "web",
-  "cleanUrls": true,
   "trailingSlash": false,
   "headers": [
     {
@@ -15,6 +14,7 @@
     }
   ],
   "rewrites": [
-    { "source": "/3d", "destination": "/sim3d.html" }
+    { "source": "/3d", "destination": "/sim3d.html" },
+    { "source": "/sim3d", "destination": "/sim3d.html" }
   ]
 }
