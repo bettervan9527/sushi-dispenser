@@ -979,16 +979,15 @@ def launch_desktop_app(edition: str = "lite") -> None:
 
     browser = _find_edge_or_chrome()
     win_size = "1220,760" if is_pro else "1080,720"
-    profile_dir = None
     proc = None
     start_ts = time.monotonic()
     if browser:
-        profile_dir = tempfile.mkdtemp(prefix=f"sushi_app_{edition}_")
         proc = subprocess.Popen([
             browser,
             f"--app={url}",
             f"--window-size={win_size}",
-            f"--user-data-dir={profile_dir}",
+            "--guest",
+            "--disable-sync",
             "--no-first-run",
             "--no-default-browser-check",
             "--disable-extensions",
@@ -1016,5 +1015,3 @@ def launch_desktop_app(edition: str = "lite") -> None:
         ctrl.emergency_stop()
         ctrl.disconnect()
     srv.shutdown()
-    if profile_dir:
-        shutil.rmtree(profile_dir, ignore_errors=True)
