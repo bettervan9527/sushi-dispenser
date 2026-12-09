@@ -33,6 +33,9 @@ export class WebModbusBus {
     this.simulate = false;
     this.connected = false;
     this._busy = Promise.resolve();
+    this._rxQueue = [];
+    this._rxWaiters = [];
+    this._readLoopPromise = null;
     this._sim = {
       1: { dir: 1, raw: 0, enable: true, stall: false },
       2: { dir: 1, raw: 0, enable: true, stall: false },
@@ -59,17 +62,49 @@ export class WebModbusBus {
     this.port = port;
     this.writer = port.writable.getWriter();
     this.reader = port.readable.getReader();
+    this._rxQueue = [];
+    this._rxWaiters = [];
     this.connected = true;
+    this._readLoopPromise = this._startReadLoop();
     this.onLog(`Web Serial 已连接 @ ${baudrate} bps (8N1)`);
+  }
+
+  _notifyRx() {
+    while (this._rxWaiters.length) {
+      const fn = this._rxWaiters.shift();
+      fn();
+    }
+  }
+
+  async _startReadLoop() {
+    try {
+      while (this.connected && this.reader) {
+        const { value, done } = await this.reader.read();
+        if (done) break;
+        if (value && value.length) {
+          for (let i = 0; i < value.length; i++) this._rxQueue.push(value[i]);
+          this._notifyRx();
+        }
+      }
+    } catch (_) {
+      // reader cancelled on disconnect
+    } finally {
+      this._notifyRx();
+    }
   }
 
   async disconnect() {
     this.connected = false;
+    this._notifyRx();
     if (this.reader) {
       try { await this.reader.cancel(); } catch (_) {}
+      try { if (this._readLoopPromise) await this._readLoopPromise; } catch (_) {}
       try { this.reader.releaseLock(); } catch (_) {}
       this.reader = null;
+      this._readLoopPromise = null;
     }
+    this._rxQueue = [];
+    this._rxWaiters = [];
     if (this.writer) {
       try { this.writer.releaseLock(); } catch (_) {}
       this.writer = null;
@@ -86,27 +121,34 @@ export class WebModbusBus {
     return p;
   }
 
-  async _readExact(count, timeoutMs = 350) {
-    const out = [];
+  async _readExact(count, timeoutMs = 500) {
     const deadline = performance.now() + timeoutMs;
-    while (out.length < count && performance.now() < deadline) {
-      const rem = Math.max(10, deadline - performance.now());
-      const res = await Promise.race([
-        this.reader.read(),
-        sleep(rem).then(() => ({ timeout: true })),
-      ]);
-      if (res.timeout) break;
-      if (res.done) break;
-      if (res.value) {
-        for (const b of res.value) out.push(b);
-      }
+    while (this._rxQueue.length < count && this.connected) {
+      const rem = deadline - performance.now();
+      if (rem <= 0) break;
+      await new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          const idx = this._rxWaiters.indexOf(onData);
+          if (idx >= 0) this._rxWaiters.splice(idx, 1);
+          resolve();
+        }, rem);
+        const onData = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+        this._rxWaiters.push(onData);
+      });
     }
-    return new Uint8Array(out);
+    const take = Math.min(count, this._rxQueue.length);
+    return new Uint8Array(this._rxQueue.splice(0, take));
   }
 
   async _transact(frameWoCrc, expectedLen) {
     return this._enqueue(async () => {
       if (!this.connected || !this.writer || !this.reader) throw new Error('串口未连接');
+      // Clear any stale/unconsumed bytes before sending a fresh request
+      this._rxQueue.length = 0;
+
       const crc = crc16Modbus(frameWoCrc);
       const tx = new Uint8Array(frameWoCrc.length + 2);
       tx.set(frameWoCrc, 0);
@@ -115,8 +157,7 @@ export class WebModbusBus {
 
       this.onLog(`TX: ${hexStr(tx)}`);
       await this.writer.write(tx);
-      await sleep(15);
-      const rx = await this._readExact(expectedLen, 350);
+      const rx = await this._readExact(expectedLen, 500);
       this.onLog(`RX: ${rx.length ? hexStr(rx) : '<TIMEOUT>'}`);
 
       if (rx.length < 5) throw new Error(`串口无应答 (期望 ${expectedLen}B, 收到 ${rx.length}B)`);
