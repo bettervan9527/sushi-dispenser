@@ -283,27 +283,37 @@ class ModbusRTUBus:
                 self.ser.close()
                 self.ser = None
 
-    def _transact(self, frame_wo_crc: bytes, resp_len: int) -> bytes:
+    def _transact(self, frame_wo_crc: bytes, resp_len: int, retries: int = 3) -> bytes:
         crc = crc16_modbus(frame_wo_crc)
         tx = frame_wo_crc + struct.pack("<H", crc)
-        self._emit(f"TX: {tx.hex(' ').upper()}")
-        with self.lock:
-            if self.ser is None:
-                raise ConnectionError("串口已关闭")
-            self.ser.flush()
-            self.ser.write(tx)
-            time.sleep(0.015)
-            rx = self.ser.read(resp_len)
-        self._emit(f"RX: {rx.hex(' ').upper() if rx else '<TIMEOUT>'}")
-        if len(rx) < 5:
-            raise TimeoutError(f"串口无应答 (期望 {resp_len} 字节, 收到 {len(rx)} 字节)")
-        if rx[1] & 0x80:
-            raise RuntimeError(f"Modbus 异常码: 0x{rx[2]:02X}")
-        got_crc = struct.unpack("<H", rx[-2:])[0]
-        calc_crc = crc16_modbus(rx[:-2])
-        if got_crc != calc_crc:
-            raise RuntimeError(f"CRC 校验失败 (收到 0x{got_crc:04X}, 期望 0x{calc_crc:04X})")
-        return rx
+        last_err: Optional[Exception] = None
+        for attempt in range(1, retries + 1):
+            time.sleep(0.025 if attempt == 1 else 0.12)
+            self._emit(f"TX: {tx.hex(' ').upper()}")
+            with self.lock:
+                if self.ser is None:
+                    raise ConnectionError("串口已关闭")
+                self.ser.flush()
+                self.ser.write(tx)
+                time.sleep(0.015)
+                rx = self.ser.read(resp_len)
+            self._emit(f"RX: {rx.hex(' ').upper() if rx else '<TIMEOUT>'}")
+            try:
+                if len(rx) < 5:
+                    raise TimeoutError(f"串口无应答 (期望 {resp_len} 字节, 收到 {len(rx)} 字节)")
+                if rx[1] & 0x80:
+                    raise RuntimeError(f"Modbus 异常码: 0x{rx[2]:02X}")
+                got_crc = struct.unpack("<H", rx[-2:])[0]
+                calc_crc = crc16_modbus(rx[:-2])
+                if got_crc != calc_crc:
+                    raise RuntimeError(f"CRC 校验失败 (收到 0x{got_crc:04X}, 期望 0x{calc_crc:04X})")
+                return rx
+            except Exception as exc:
+                last_err = exc
+                if attempt < retries:
+                    self._emit(f"[重试 {attempt}/{retries - 1}] {exc}")
+        assert last_err is not None
+        raise last_err
 
     def read_input_registers(self, slave: int, addr: int, count: int) -> List[int]:
         if self.simulate:
@@ -379,8 +389,14 @@ class ZDTMotor:
     def configure(self) -> None:
         mode = int(self.cfg.get("mode", 2))
         self.bus.write_registers(self.slave, 0x46, [0x6901, mode << 8])
+        if not self.bus.simulate:
+            time.sleep(0.06)
         self.bus.write_registers(self.slave, 0x4F, [0x7101, 0x0000])
+        if not self.bus.simulate:
+            time.sleep(0.06)
         self.bus.write_registers(self.slave, 0x84, [0x8A01, SUBDIV_MAP.get(self.subdivision, 16) << 8])
+        if not self.bus.simulate:
+            time.sleep(0.06)
         self.enable(True)
         try:
             self.get_position()

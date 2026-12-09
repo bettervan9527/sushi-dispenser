@@ -6,8 +6,7 @@ build/
 dist/
 *.spec
 
-# Large binaries, vendor manuals & reference repo
-release/*.exe
+# Vendor manuals & reference repo
 SMN/
 *.pdf
 LX08A、LX08R、LX08H 驱动和使用手册/
