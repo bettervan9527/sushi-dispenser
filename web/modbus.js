@@ -143,29 +143,40 @@ export class WebModbusBus {
     return new Uint8Array(this._rxQueue.splice(0, take));
   }
 
-  async _transact(frameWoCrc, expectedLen) {
+  async _transact(frameWoCrc, expectedLen, retries = 3) {
     return this._enqueue(async () => {
       if (!this.connected || !this.writer || !this.reader) throw new Error('串口未连接');
-      // Clear any stale/unconsumed bytes before sending a fresh request
-      this._rxQueue.length = 0;
-
       const crc = crc16Modbus(frameWoCrc);
       const tx = new Uint8Array(frameWoCrc.length + 2);
       tx.set(frameWoCrc, 0);
       tx[frameWoCrc.length] = crc & 0xff;
       tx[frameWoCrc.length + 1] = (crc >> 8) & 0xff;
 
-      this.onLog(`TX: ${hexStr(tx)}`);
-      await this.writer.write(tx);
-      const rx = await this._readExact(expectedLen, 500);
-      this.onLog(`RX: ${rx.length ? hexStr(rx) : '<TIMEOUT>'}`);
+      let lastErr = null;
+      for (let attempt = 1; attempt <= retries; attempt++) {
+        await sleep(attempt === 1 ? 25 : 120);
+        this._rxQueue.length = 0;
 
-      if (rx.length < 5) throw new Error(`串口无应答 (期望 ${expectedLen}B, 收到 ${rx.length}B)`);
-      if (rx[1] & 0x80) throw new Error(`Modbus 异常码: 0x${rx[2].toString(16).toUpperCase()}`);
-      const gotCrc = rx[rx.length - 2] | (rx[rx.length - 1] << 8);
-      const calcCrc = crc16Modbus(rx.subarray(0, rx.length - 2));
-      if (gotCrc !== calcCrc) throw new Error(`CRC 校验失败 (收到 0x${gotCrc.toString(16)}, 期望 0x${calcCrc.toString(16)})`);
-      return rx;
+        this.onLog(`TX: ${hexStr(tx)}`);
+        await this.writer.write(tx);
+        const rx = await this._readExact(expectedLen, 450);
+        this.onLog(`RX: ${rx.length ? hexStr(rx) : '<TIMEOUT>'}`);
+
+        try {
+          if (rx.length < 5) throw new Error(`串口无应答 (期望 ${expectedLen}B, 收到 ${rx.length}B)`);
+          if (rx[1] & 0x80) throw new Error(`Modbus 异常码: 0x${rx[2].toString(16).toUpperCase()}`);
+          const gotCrc = rx[rx.length - 2] | (rx[rx.length - 1] << 8);
+          const calcCrc = crc16Modbus(rx.subarray(0, rx.length - 2));
+          if (gotCrc !== calcCrc) throw new Error(`CRC 校验失败 (收到 0x${gotCrc.toString(16)}, 期望 0x${calcCrc.toString(16)})`);
+          return rx;
+        } catch (err) {
+          lastErr = err;
+          if (attempt < retries) {
+            this.onLog(`[重试 ${attempt}/${retries - 1}] ${err.message}`);
+          }
+        }
+      }
+      throw lastErr;
     });
   }
 
@@ -247,8 +258,11 @@ export class ZDTWebMotor {
 
   async configure() {
     await this.bus.writeRegisters(this.slave, 0x46, [0x6901, (this.cfg.mode || 2) << 8]);
+    if (!this.bus.simulate) await sleep(60);
     await this.bus.writeRegisters(this.slave, 0x4f, [0x7101, 0x0000]);
+    if (!this.bus.simulate) await sleep(60);
     await this.bus.writeRegisters(this.slave, 0x84, [0x8a01, (SUBDIV_MAP[this.subdivision] ?? 16) << 8]);
+    if (!this.bus.simulate) await sleep(60);
     await this.enable(true);
     try { await this.getPosition(); } catch (_) { this.currentPos = 0; }
   }
