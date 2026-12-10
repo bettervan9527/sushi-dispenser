@@ -171,7 +171,6 @@ function renderDiskSvg() {
 }
 
 function renderBatchTable() {
-  renderTaskPreview();
   const tbody = $('batch-tbody');
   tbody.innerHTML = tasks.map((t, i) => `
     <tr>
@@ -184,44 +183,19 @@ function renderBatchTable() {
   `).join('');
 }
 
-function renderTaskPreview() {
-  const active = tasks.findIndex(t => t.status.includes('注液'));
-  const done = tasks.filter(t => t.status === '✓ 完成').length;
-  const start = Math.min(active >= 0 ? active : done, Math.max(0, tasks.length - 3));
-  $('task-count').textContent = tasks.length;
-  $('task-total').textContent = '计划总量 ' + tasks.reduce((sum, t) => sum + t.volume_ml, 0).toFixed(2) + ' mL';
-  $('task-done').textContent = done + ' / ' + tasks.length;
-  $('dash-prog').value = $('batch-prog').value = done;
-  $('task-preview').innerHTML = tasks.slice(start, start + 3).map(t => `
-    <li class="task-line tone-${t.well % 3}">
-      <div><strong>${String(t.well).padStart(2, '0')} 号样品孔</strong><small>${t.status} · 孔后等待 ${t.wait_sec} s</small></div>
-      <b>${t.volume_ml.toFixed(2)} <small>mL</small></b>
-    </li>`).join('');
-}
-
-window._setTask = (idx, field, val) => {
-  tasks[idx][field] = Number(val) || 0;
-  renderTaskPreview();
-};
+window._setTask = (idx, field, val) => { tasks[idx][field] = Number(val) || 0; };
 
 window.setEdition = (pro) => {
   isPro = Boolean(pro);
   $('ed-pro').classList.toggle('active', isPro);
   $('ed-lite').classList.toggle('active', !isPro);
-  $('ed-pro').setAttribute('aria-pressed', isPro);
-  $('ed-lite').setAttribute('aria-pressed', !isPro);
   document.querySelectorAll('.pro-only').forEach(el => el.classList.toggle('hidden', !isPro));
   if (!isPro) window.switchTab('dash');
 };
 
 window.switchTab = (name) => {
-  document.querySelectorAll('.tab-btn').forEach(b => {
-    const selected = b.dataset.tab === name;
-    b.classList.toggle('active', selected);
-    b.setAttribute('aria-current', selected ? 'page' : 'false');
-  });
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + name));
-  window.scrollTo(0, 0);
   if (name === 'sim3d') {
     const iframe = $('sim-iframe');
     if (!iframe.getAttribute('src')) {
@@ -234,7 +208,7 @@ window.toggleConnect = async () => {
   if (bus && bus.connected) {
     await bus.disconnect();
     bus = pump = turntable = null;
-    $('btn-connect').textContent = '连接总线';
+    $('btn-connect').textContent = '🔌 连接总线';
     $('btn-connect').className = 'btn-blue';
     setConnBadge('', '未连接');
     resetTelemetryUI();
@@ -271,7 +245,7 @@ async function runLocked(fn) {
   if ((!bus || !bus.connected) && $('chk-sim').checked) {
     await window.toggleConnect();
   }
-  if (!bus || !bus.connected) { alert('请先点击「连接总线」（无硬件可勾选「模拟演示」）。'); return; }
+  if (!bus || !bus.connected) { alert('请先点击右上角「🔌 连接总线」（无硬件可勾选「模拟演示」）。'); return; }
   if (busy) { alert('当前任务正在执行中，请稍候或点击急停。'); return; }
   busy = true; stopFlag = false;
   try {
@@ -392,6 +366,7 @@ window.runBatchTasks = () => runLocked(async () => {
   for (const t of tasks) { validateVol(t.volume_ml); wellToAngle(t.well); t.status = '排队中'; }
   renderBatchTable();
   $('dash-prog').max = $('batch-prog').max = tasks.length;
+  $('dash-prog').value = $('batch-prog').value = 0;
 
   try {
     if ($('quick-preflush').checked) {
@@ -405,6 +380,7 @@ window.runBatchTasks = () => runLocked(async () => {
       await _dispense(t.volume_ml, true, true);
       if (t.wait_sec > 0) await waitInterruptible(t.wait_sec);
       t.status = '✓ 完成'; renderBatchTable();
+      $('dash-prog').value = $('batch-prog').value = i + 1;
     }
     await _moveWell(1, false);
     log('全部 9 孔批量分液完成！');
