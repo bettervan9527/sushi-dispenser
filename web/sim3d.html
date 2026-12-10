@@ -8,13 +8,13 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <style>
     :root {
-      --bg: #0b1120;
-      --surface: #111827;
-      --card: #1e293b;
-      --border: #334155;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --primary: #3b82f6;
+      --bg: #111217;
+      --surface: #1b1c21;
+      --card: #25262c;
+      --border: #35363c;
+      --text: #dedee4;
+      --muted: #b3b3bf;
+      --primary: #a7c8fe;
       --accent: #22c55e;
       --danger: #ef4444;
     }
@@ -54,9 +54,9 @@
       transition: all 0.15s;
     }
     button:hover { color: var(--text); border-color: #64748b; }
-    button.active { background: var(--primary); border-color: var(--primary); color: #fff; }
-    button.run-on { background: #16a34a; border-color: #16a34a; color: #fff; }
-    button.run-off { background: #dc2626; border-color: #dc2626; color: #fff; }
+    button.active { background: var(--primary); border-color: var(--primary); color: #14223a; }
+    button.run-on { background: #a7c8fe; border-color: #a7c8fe; color: #14223a; }
+    button.run-off { background: var(--card); border-color: var(--border); color: var(--text); }
     .hidden { display: none !important; }
 
     .main {
@@ -67,7 +67,7 @@
     }
     .stage {
       position: relative;
-      background: radial-gradient(circle at 50% 42%, #18263d 0%, #090e1a 100%);
+      background: var(--bg);
       height: calc(100vh - 54px);
       overflow: hidden;
       display: flex;
@@ -99,8 +99,7 @@
       z-index: 10;
     }
     .pill {
-      background: rgba(15, 23, 42, 0.86);
-      backdrop-filter: blur(6px);
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 5px 10px;
@@ -124,10 +123,10 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
-      background: #0b1220;
+      background: var(--bg);
     }
     .svg-box {
-      background: #0f172a;
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px;
@@ -163,17 +162,17 @@
 <body>
   <header>
     <div class="brand">
-      <h1>🍣 cc牌回转寿司(3店) · 双 ZDT_X42S 闭环电机接线与运行仿真</h1>
+      <h1>cc牌回转寿司(3店) · 双 ZDT_X42S 闭环电机接线与运行仿真</h1>
     </div>
 
     <div class="toolbar">
-      <button id="tab-3d" class="active" onclick="setMainView('3d')">🧊 3D 运行仿真</button>
-      <button id="tab-2d" onclick="setMainView('2d')">📐 2D 接线原理图</button>
+      <button id="tab-3d" class="active" onclick="setMainView('3d')">3D 运行仿真</button>
+      <button id="tab-2d" onclick="setMainView('2d')">2D 接线原理图</button>
       <span class="divider"></span>
 
-      <button id="sm-dual" class="active" onclick="setSimMode('dual')">🔄 联合分液</button>
-      <button id="sm-turntable" onclick="setSimMode('turntable')">💿 仅转盘</button>
-      <button id="sm-pump" onclick="setSimMode('pump')">💧 仅蠕动泵</button>
+      <button id="sm-dual" class="active" onclick="setSimMode('dual')">联合分液</button>
+      <button id="sm-turntable" onclick="setSimMode('turntable')">仅转盘</button>
+      <button id="sm-pump" onclick="setSimMode('pump')">仅蠕动泵</button>
       <button id="btn-run" class="run-off" onclick="toggleRun()">▶ 开始运行</button>
       <button onclick="resetSim()">🔁 重置</button>
       <button id="btn-lid" onclick="toggleLid()">🔓 翻开泵盖</button>
@@ -194,7 +193,7 @@
       <div id="view-3d">
         <div id="three-mount"></div>
         <div id="offline-banner" class="hidden">
-          未加载到 Three.js（请联网刷新页面，或切换上方「📐 2D 接线原理图」离线查看）。
+          未加载到 Three.js（请联网刷新页面，或切换上方「2D 接线原理图」离线查看）。
         </div>
         <div class="hud-top">
           <button onclick="setCamPreset('top')">⬇ 俯视走线</button>
