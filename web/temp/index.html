@@ -3,38 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>双电机自动分液控制台 · 日间静态预览</title>
+  <title>新版 · cc牌回转寿司(3店) · 双电机自动分液 Web 控制台</title>
   <meta name="description" content="基于 Web Serial API + Modbus-RTU 的双 ZDT_X42S 闭环步进电机自动分液网页控制台 (vagano.cn)" />
-  <style>
-:root {color-scheme:light; --bg:#f3f5f8; --card:#ffffff; --line:#d3dae4; --ink:#202b3b; --muted:#516074; --blue:#255988;}
-* {box-sizing:border-box}
-body {margin:0; min-height:100vh; display:flex; flex-direction:column; background:var(--bg); color:var(--ink); font:14px/1.45 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; font-variant-numeric:tabular-nums}
-h1,h2 {margin:0} h1 {font-size:16px} h2 {display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:17px} h2 span {font-size:12px; font-weight:400; color:var(--muted)}
-.defs {position:absolute; width:0; height:0} .icon {width:19px; height:19px; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; fill:none; color:var(--blue); flex:none}
-header,.tabs,footer {padding:12px 20px; border-bottom:1px solid var(--line)}
-header,.brand,.brand-sub,.bar,.tabs,.row,.card-head,.tel-title,.chk,.seg-group,button {display:flex; align-items:center; gap:8px}
-header,.card-head,.tel-title,footer {justify-content:space-between} header,.bar,.row,.card-head,.tabs {flex-wrap:wrap}
-.brand {gap:12px} .logo-badge {border-radius:10px; background:#e4edf8; padding:8px; display:grid; place-items:center} .logo-badge .icon {width:25px;height:25px}
-.brand-sub {font-size:11px; color:var(--muted); margin-top:3px} .domain-pill,.badge {border-radius:20px; background:#eaf0f6; color:#38485c; padding:3px 9px; font-size:12px}
-.conn-dot {display:inline-block; background:#667587; width:6px; height:6px; border-radius:50%; margin-right:5px}
-button,select,input {font:inherit} button,select,input[type=number] {padding:7px 10px; border:1px solid var(--line); border-radius:9px; background:#f7f9fc; color:var(--ink); font-size:12px; font-weight:550}
-:disabled {opacity:1} input[type=checkbox] {appearance:none; width:14px; height:14px; margin:0; background:var(--blue); border-radius:4px; display:grid; place-items:center} input:checked::after {content:'✓'; font-weight:800; font-size:11px; color:#ffffff}
-.chk {font-size:12px; color:var(--muted); gap:5px} .seg-group {gap:0; padding:2px; border:1px solid var(--line); border-radius:20px} .seg-btn,.tab-btn {border:0; background:transparent; color:var(--muted); border-radius:18px}
-.active,.btn-blue {background:var(--blue); color:#ffffff} .active .icon,.btn-blue .icon {color:inherit}
-.btn-red {background:#ffedf0; color:#983646; border-color:#deabb1} .tabs {background:var(--card); padding-block:9px} .tab-btn {padding-inline:13px}
-main {width:min(100%,1360px); margin:0 auto; padding:16px 20px; flex:1}
-.grid-2 {display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:16px; align-items:start}
-.stack,.card,.tel-block {display:grid; gap:13px} .card {min-width:0; padding:16px; background:var(--card); border:1px solid var(--line); border-radius:15px}
-.disk-wrap {background:#f4f7fa; border:1px solid #d9e1ea; border-radius:12px; display:grid; place-items:center; padding:8px; min-height:375px} #disk-svg {width:min(100%,410px); height:auto}
-#disk-svg text {text-anchor:middle; fill:var(--ink); font:600 13px "Segoe UI",sans-serif} #disk-svg .nozzle,#disk-svg .rinse {fill:var(--blue)} #disk-svg .rinse,#disk-svg .angle {font-size:10px} #disk-svg .center {font-size:18px}
-.tel-block {background:#eaf5fa; border-left:5px solid #2681ab; border-radius:9px; padding:11px 13px; gap:9px} .tel-block + .tel-block {background:#f1effa; border-color:#836baa}
-.tel-title {font-weight:650} .tel-title>span:first-child {display:flex;align-items:center;gap:6px} .badge {background:#ffffff;font-size:11px}
-.tel-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px} .kpi-label {font-size:12px;color:#4c5c70} .kpi-val {font-weight:700;font-size:16px}
-#dash-vol {width:74px} progress {accent-color:var(--blue); width:100%; height:7px} .hidden {display:none}
-footer {display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);border-bottom:0;background:var(--card);font-size:12px;color:var(--muted)}
-@media(max-width:960px){.grid-2 {grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){header,.tabs,main,footer{padding:12px}.tabs{gap:4px}.disk-wrap{min-height:0}.card{padding:13px}.grid-2,.stack{gap:12px}}
-</style>
+  <link rel="stylesheet" href="/temp/console.css" />
 </head>
 <body>
 <svg class="defs" aria-hidden="true"><defs>
@@ -66,31 +37,37 @@ footer {display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);bor
     </div>
 
     <div class="bar">
+      <label class="chk">外观
+        <select id="theme-select" aria-label="界面外观">
+          <option value="day">日间</option>
+          <option value="night">夜间</option>
+        </select>
+      </label>
       <div class="seg-group" title="切换精简/全能界面">
-        <button disabled id="ed-lite" class="seg-btn">精简版</button>
-        <button disabled id="ed-pro" class="seg-btn active">全能版</button>
+        <button id="ed-lite" class="seg-btn" onclick="setEdition(false)">精简版</button>
+        <button id="ed-pro" class="seg-btn active" onclick="setEdition(true)">全能版</button>
       </div>
-      <select disabled id="baud-select" title="RS485 波特率">
+      <select id="baud-select" title="RS485 波特率">
         <option value="115200" selected>115200 bps</option>
         <option value="9600">9600 bps</option>
         <option value="57600">57600 bps</option>
       </select>
-      <label class="chk"><input disabled id="chk-pump" type="checkbox" checked />蠕动泵(ID1)</label>
-      <label class="chk"><input disabled id="chk-disk" type="checkbox" checked />转盘(ID2)</label>
-      <label class="chk"><input disabled id="chk-sim" type="checkbox" checked />模拟演示</label>
-      <button disabled id="btn-connect" class="btn-blue"><svg class="icon" aria-hidden="true"><use href="#plug"/></svg> 连接总线</button>
-      <button disabled>解除堵转</button>
-      <button disabled class="btn-red">紧急急停</button>
+      <label class="chk"><input id="chk-pump" type="checkbox" checked />蠕动泵(ID1)</label>
+      <label class="chk"><input id="chk-disk" type="checkbox" checked />转盘(ID2)</label>
+      <label class="chk"><input id="chk-sim" type="checkbox" checked />模拟演示</label>
+      <button id="btn-connect" class="btn-blue" onclick="toggleConnect()"><svg class="icon" aria-hidden="true"><use href="#plug"/></svg> 连接总线</button>
+      <button onclick="releaseStalls()">解除堵转</button>
+      <button class="btn-red" onclick="emergencyStop()">紧急急停</button>
     </div>
   </header>
 
   <nav id="tab-nav" class="tabs">
-    <button disabled class="tab-btn active" data-tab="dash"><svg class="icon" aria-hidden="true"><use href="#layers"/></svg> 可视化操控台</button>
-    <button disabled class="tab-btn pro-only" data-tab="batch"><svg class="icon" aria-hidden="true"><use href="#list"/></svg> 批量分液 (CSV)</button>
-    <button disabled class="tab-btn pro-only" data-tab="demo"><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> 转盘独立演示</button>
-    <button disabled class="tab-btn pro-only" data-tab="calib"><svg class="icon" aria-hidden="true"><use href="#scale"/></svg> 标定与电机维护</button>
-    <button disabled class="tab-btn" data-tab="sim3d"><svg class="icon" aria-hidden="true"><use href="#cube"/></svg> 3D 仿真与接线图</button>
-    <button disabled class="tab-btn pro-only" data-tab="log"><svg class="icon" aria-hidden="true"><use href="#log"/></svg> Modbus 监控日志</button>
+    <button class="tab-btn active" data-tab="dash" onclick="switchTab('dash')"><svg class="icon" aria-hidden="true"><use href="#layers"/></svg> 可视化操控台</button>
+    <button class="tab-btn pro-only" data-tab="batch" onclick="switchTab('batch')"><svg class="icon" aria-hidden="true"><use href="#list"/></svg> 批量分液 (CSV)</button>
+    <button class="tab-btn pro-only" data-tab="demo" onclick="switchTab('demo')"><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> 转盘独立演示</button>
+    <button class="tab-btn pro-only" data-tab="calib" onclick="switchTab('calib')"><svg class="icon" aria-hidden="true"><use href="#scale"/></svg> 标定与电机维护</button>
+    <button class="tab-btn" data-tab="sim3d" onclick="switchTab('sim3d')"><svg class="icon" aria-hidden="true"><use href="#cube"/></svg> 3D 仿真与接线图</button>
+    <button class="tab-btn pro-only" data-tab="log" onclick="switchTab('log')"><svg class="icon" aria-hidden="true"><use href="#log"/></svg> Modbus 监控日志</button>
   </nav>
 
   <main>
@@ -99,17 +76,17 @@ footer {display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);bor
       <div class="grid-2">
         <div class="card">
           <div class="card-head">
-            <h2><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> 10 孔转盘交互视图 <span>（每孔 36°）</span></h2>
+            <h2><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> 10 孔转盘交互视图 <span style="font-size:11.5px;font-weight:400;color:var(--muted);">（点击任意孔位直接定位）</span></h2>
             <span id="cur-well-badge" class="domain-pill">当前 #01 · 0.0°</span>
           </div>
           <div class="disk-wrap">
-            <svg id="disk-svg" viewBox="-185 -185 370 355" role="img"><title>十孔转盘，当前为 1 号润洗孔</title><path d="M-6 -151H6L0 -142Z" fill="#255988"/><text y="-163" class="nozzle">滴液嘴 · 0° 基准</text><circle r="138" fill="#e8eef4" stroke="#8b9db0"/><circle r="128" fill="none" stroke="#cad5e0"/><circle r="96" fill="none" stroke="#adbccc" stroke-dasharray="3 5"/><g class="well"><path d="M0 -138v-6" transform="rotate(0)" stroke="#73859a"/><circle cx="0.00" cy="-96.00" r="24" fill="#d7eafb" stroke="#2c709e" stroke-width="2.5"/><text x="0.00" y="-96.00">01</text></g><g class="well"><path d="M0 -138v-6" transform="rotate(36)" stroke="#73859a"/><circle cx="56.43" cy="-77.67" r="20" fill="#ffffff" stroke="#91a1b1" stroke-width="1.5"/><text x="56.43" y="-72.67">02</text></g><g class="well"><path d="M0 -138v-6" transform="rotate(72)" stroke="#73859a"/><circle cx="91.30" cy="-29.67" r="20" fill="#ffffff" stroke="#91a1b1" stroke-width="1.5"/><text x="91.30" y="-24.67">03</text></g><g class="well"><path d="M0 -138v-6" transform="rotate(108)" stroke="#73859a"/><circle cx="91.30" cy="29.67" r="20" fill="#ffffff" stroke="#91a1b1" stroke-width="1.5"/><text x="91.30" y="34.67">04</text></g><g class="well"><path d="M0 -138v-6" transform="rotate(144)" stroke="#73859a"/><circle cx="56.43" cy="77.67" r="20" fill="#ffffff" stroke="#91a1b1" stroke-width="1.5"/><text x="56.43" y="82.67">05</text></g><g class="well"><path d="M0 -138v-6" transform="rotate(180)" stroke="#73859a"/><circle cx="0.00" cy="96.00" r="20" fill="#ffffff" stroke="#91a1b1" stroke-width="1.5"/><text x="0.00" y="101.00">06</text></g><g class="well"><path d="M0 -138v-6" transform="rotate(216)" stroke="#73859a"/><circle cx="-56.43" cy="77.67" r="20" fill="#ffffff" stroke="#91a1b1" stroke-width="1.5"/><text x="-56.43" y="82.67">07</text></g><g class="well"><path d="M0 -138v-6" transform="rotate(252)" stroke="#73859a"/><circle cx="-91.30" cy="29.67" r="20" fill="#ffffff" stroke="#91a1b1" stroke-width="1.5"/><text x="-91.30" y="34.67">08</text></g><g class="well"><path d="M0 -138v-6" transform="rotate(288)" stroke="#73859a"/><circle cx="-91.30" cy="-29.67" r="20" fill="#ffffff" stroke="#91a1b1" stroke-width="1.5"/><text x="-91.30" y="-24.67">09</text></g><g class="well"><path d="M0 -138v-6" transform="rotate(324)" stroke="#73859a"/><circle cx="-56.43" cy="-77.67" r="20" fill="#ffffff" stroke="#91a1b1" stroke-width="1.5"/><text x="-56.43" y="-72.67">10</text></g><text y="-83" class="rinse">润洗</text><circle r="30" fill="#f6f9fc" stroke="#95a5b6"/><text y="0" class="center">#01</text><text y="14" class="angle">0.0°</text></svg>
+            <svg id="disk-svg" viewBox="-185 -200 370 380"></svg>
           </div>
           <div class="row">
-            <button disabled class="btn-amber">软清零 (#1=0°)</button>
-            <button disabled>回 1 号润洗孔</button>
-            <button disabled class="btn-blue">下一孔 (+36°)</button>
-            <button disabled class="btn-purple pro-only"><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> 转盘独立演示</button>
+            <button class="btn-amber" onclick="doZero()">软清零 (#1=0°)</button>
+            <button onclick="moveWell(1)">回 1 号润洗孔</button>
+            <button class="btn-blue" onclick="moveNextWell()">下一孔 (+36°)</button>
+            <button class="btn-purple pro-only" onclick="runTurntableDemo()"><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> 转盘独立演示</button>
           </div>
         </div>
 
@@ -117,7 +94,7 @@ footer {display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);bor
           <div class="card">
             <div class="card-head">
               <h2><svg class="icon" aria-hidden="true"><use href="#meter"/></svg> 双电机实时遥测</h2>
-              <button disabled>刷新状态</button>
+              <button style="padding:4px 10px;font-size:11.5px;" onclick="readTelemetry()">刷新状态</button>
             </div>
             <div class="tel-block">
               <div class="tel-title"><span><svg class="icon" aria-hidden="true"><use href="#drop"/></svg> ID=1 蠕动泵 (润泽 42)</span><span id="p-flag" class="badge badge-off">未连接</span></div>
@@ -142,28 +119,28 @@ footer {display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);bor
           <div class="card">
             <div class="card-head"><h2><svg class="icon" aria-hidden="true"><use href="#drop"/></svg> 蠕动泵控制 (ID=1)</h2></div>
             <div class="row">
-              <span>滴液体积 (mL):</span>
-              <input disabled id="dash-vol" type="number" step="0.1" min="0" max="3" value="1.0" />
-              <label class="chk"><input disabled id="dash-sb" type="checkbox" checked />防挂滴回吸</label>
-              <button disabled class="btn-blue">定量滴液</button>
+              <span style="font-size:12.5px;color:var(--muted);">滴液体积 (mL):</span>
+              <input id="dash-vol" type="number" step="0.1" min="0" max="3" value="1.0" style="width:82px;" />
+              <label class="chk"><input id="dash-sb" type="checkbox" checked />防挂滴回吸</label>
+              <button class="btn-blue" onclick="doDispense()">定量滴液</button>
             </div>
             <div class="row">
-              <button disabled class="btn-cyan">排空预充 (2mL)</button>
-              <button disabled>正转 1 圈</button>
-              <button disabled>反转 1 圈</button>
+              <button class="btn-cyan" onclick="doPreflush()">排空预充 (2mL)</button>
+              <button onclick="doPumpRev(1)">正转 1 圈</button>
+              <button onclick="doPumpRev(-1)">反转 1 圈</button>
             </div>
             <div class="row pro-only">
-              <button disabled class="btn-green">▶ 连续正转</button>
-              <button disabled class="btn-amber">◀ 连续反转</button>
-              <button disabled class="btn-red">⏹ 停泵</button>
+              <button class="btn-green" onclick="doPumpJog(720)">▶ 连续正转</button>
+              <button class="btn-amber" onclick="doPumpJog(-720)">◀ 连续反转</button>
+              <button class="btn-red" onclick="stopPumpOnly()">⏹ 停泵</button>
             </div>
           </div>
 
           <div class="card">
             <div class="card-head"><h2><svg class="icon" aria-hidden="true"><use href="#bolt"/></svg> 一键快捷批量分液</h2></div>
             <div class="row">
-              <label class="chk"><input disabled id="quick-preflush" type="checkbox" checked />分液前在 #1 润洗孔预充</label>
-              <button disabled class="btn-green">▶ 按任务表自动分液 (9孔)</button>
+              <label class="chk"><input id="quick-preflush" type="checkbox" checked />分液前在 #1 润洗孔预充</label>
+              <button class="btn-green" onclick="runBatchTasks()">▶ 按任务表自动分液 (9孔)</button>
             </div>
             <progress id="dash-prog" value="0" max="9"></progress>
             <div id="browser-tip" class="notice hidden"></div>
@@ -172,7 +149,116 @@ footer {display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);bor
       </div>
     </section>
 
+    <!-- TAB 2: BATCH CSV -->
+    <section id="tab-batch" class="tab-pane hidden">
+      <div class="card">
+        <div class="card-head">
+          <h2><svg class="icon" aria-hidden="true"><use href="#list"/></svg> 批量分液任务表（2~10 号样品瓶，单瓶安全上限 3.0 mL）</h2>
+          <div class="row">
+            <input id="csv-file-input" type="file" accept=".csv" class="hidden" onchange="importCsvFile(event)" />
+            <button onclick="document.getElementById('csv-file-input').click()">📂 导入 CSV</button>
+            <button onclick="exportCsvFile()">💾 导出 task.csv</button>
+            <button onclick="fillGradient()"><svg class="icon" aria-hidden="true"><use href="#bolt"/></svg> 等差填充 (0.5~2.5mL)</button>
+            <button class="btn-green" onclick="runBatchTasks()">▶ 启动批量分液</button>
+          </div>
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>孔位</th><th>角度 (°)</th><th>注液体积 (mL)</th><th>孔后等待 (s)</th><th>执行状态</th></tr></thead>
+          <tbody id="batch-tbody"></tbody>
+        </table></div>
+        <progress id="batch-prog" value="0" max="9"></progress>
+      </div>
+    </section>
+
+    <!-- TAB 3: TURNTABLE DEMO -->
+    <section id="tab-demo" class="tab-pane hidden">
+      <div class="card" style="max-width:640px;">
+        <div class="card-head"><h2><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> 10 孔转盘独立演示参数（不联动蠕动泵）</h2></div>
+        <div class="row"><span style="width:200px;color:var(--muted);">初始化回零停顿 (s):</span><input id="d-init" type="number" step="0.5" value="2.0" style="width:110px;" /></div>
+        <div class="row"><span style="width:200px;color:var(--muted);">1 号润洗孔停留 (s):</span><input id="d-rinse" type="number" step="0.5" value="5.0" style="width:110px;" /></div>
+        <div class="row"><span style="width:200px;color:var(--muted);">2~10 号孔每孔停留 (s):</span><input id="d-disp" type="number" step="0.5" value="4.0" style="width:110px;" /></div>
+        <div class="row"><span style="width:200px;color:var(--muted);">转盘转速 (°/s):</span><input id="d-speed" type="number" step="5" value="30" style="width:110px;" /></div>
+        <div class="row"><span style="width:200px;color:var(--muted);">1 号孔角度微调 offset (°):</span><input id="d-offset" type="number" step="0.5" value="0" style="width:110px;" /></div>
+        <div class="row" style="margin-top:6px;">
+          <button class="btn-purple" onclick="runTurntableDemo()">▶ 启动转盘独立演示</button>
+          <button class="btn-blue" onclick="saveSettings()">💾 保存参数到浏览器</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CALIBRATION & MAINTENANCE -->
+    <section id="tab-calib" class="tab-pane hidden">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2><svg class="icon" aria-hidden="true"><use href="#scale"/></svg> 蠕动泵称重标定 (ID=1)</h2></div>
+          <p style="font-size:12.5px;color:var(--muted);line-height:1.6;">
+            将出液管对准电子天平上的空杯去皮，点击下方输出 1.0 mL，填入实测纯水质量即可自动计算并保存新的 <code>revs_per_ml</code>。
+          </p>
+          <div class="row"><button class="btn-blue" onclick="doCalibDispense()"><svg class="icon" aria-hidden="true"><use href="#drop"/></svg> 标定出液 1.0 mL (关闭回吸)</button></div>
+          <div class="row"><span style="width:165px;color:var(--muted);">当前 revs_per_ml:</span><input id="cal-revs" type="number" step="0.1" value="5.0" style="width:105px;" /></div>
+          <div class="row">
+            <span style="width:165px;color:var(--muted);">天平实测质量 m (g):</span>
+            <input id="cal-mass" type="number" step="0.01" placeholder="如 0.85" style="width:105px;" />
+            <button class="btn-green" onclick="applyCalibration()">计算并保存</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2><svg class="icon" aria-hidden="true"><use href="#wrench"/></svg> 电机维护 & 修改 Modbus ID</h2></div>
+          <div class="row">
+            <button onclick="releaseStalls()">解除双电机堵转</button>
+            <button class="btn-amber" onclick="doZero()">双轴软清零</button>
+          </div>
+          <div class="notice">
+            修改电机 Modbus 站号时，请确保总线上<strong>只连接这一台电机</strong>；写入完成后断电重启电机即可生效。
+          </div>
+          <div class="row">
+            <span style="color:var(--muted);">当前 ID:</span><input id="old-id" type="number" value="1" min="1" max="247" style="width:68px;" />
+            <span style="color:var(--muted);">新 ID:</span><input id="new-id" type="number" value="2" min="1" max="247" style="width:68px;" />
+            <button class="btn-red" onclick="changeMotorId()">写入新 ID</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: 3D SIMULATION -->
+    <section id="tab-sim3d" class="tab-pane hidden">
+      <div class="row" style="margin-bottom:8px;justify-content:space-between;">
+        <span style="font-size:12.5px;color:var(--muted);">内嵌 Three.js 3D 运行仿真与 2D 接线原理图</span>
+        <a href="/sim3d.html" target="_blank" rel="noopener noreferrer" style="color:var(--blue);font-size:12.5px;text-decoration:none;font-weight:600;">🔗 新窗口全屏打开 3D 仿真</a>
+      </div>
+      <iframe id="sim-iframe" class="sim-frame" data-src="/sim3d.html" title="3D 运行仿真"></iframe>
+    </section>
+
+    <!-- TAB 6: RAW MODBUS LOG -->
+    <section id="tab-log" class="tab-pane hidden">
+      <div class="card">
+        <div class="card-head">
+          <h2><svg class="icon" aria-hidden="true"><use href="#log"/></svg> 原始 Modbus-RTU 通信与事件日志</h2>
+          <div class="row">
+            <button onclick="clearLogs()">清空日志</button>
+            <button class="btn-blue" onclick="exportLogs()">💾 导出 .txt</button>
+          </div>
+        </div>
+        <div id="log-box"></div>
+      </div>
+    </section>
   </main>
-  <footer><span>日间预览 · 设备未连接</span><span>Web Serial · Modbus-RTU</span></footer>
+
+  <footer id="mini-log">
+    <span id="last-log">[就绪] 默认勾选「模拟演示」，点「连接总线」即可离线体验；接上 USB-RS485 后取消勾选模拟即可实机控制。</span>
+    <span>Vercel Static · Web Serial Modbus-RTU · vagano.cn</span>
+  </footer>
+
+  <script>
+    const themeSelect = document.getElementById('theme-select');
+    themeSelect.value = localStorage.getItem('sushi_temp_theme') === 'night' ? 'night' : 'day';
+    document.documentElement.dataset.theme = themeSelect.value;
+    themeSelect.addEventListener('change', () => {
+      document.documentElement.dataset.theme = themeSelect.value;
+      localStorage.setItem('sushi_temp_theme', themeSelect.value);
+    });
+  </script>
+  <script type="module" src="/app.js"></script>
 </body>
 </html>
