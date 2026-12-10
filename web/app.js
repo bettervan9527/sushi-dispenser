@@ -40,7 +40,6 @@ function log(msg) {
 }
 
 function setConnBadge(mode, text) {
-  $('page-connection').textContent = mode === 'live' ? '实机已连接' : text;
   const b = $('conn-badge');
   b.className = 'conn-pill' + (mode ? ' ' + mode : '');
   b.innerHTML = `<i class="conn-dot"></i><span>${text}</span>`;
@@ -167,8 +166,6 @@ function renderDiskSvg() {
     if (liq) liq.setAttribute('r', fillPct > 0.02 ? Math.max(5, (r - 3) * Math.sqrt(fillPct)).toFixed(1) : '0');
     if (lbl) lbl.style.transform = `rotate(${visualDeg}deg)`;
   }
-  $('home-well').textContent = String(currentWell).padStart(2, '0');
-  $('home-angle').textContent = `转盘角度 ${wellToAngle(currentWell).toFixed(1)}° · ${currentWell === 1 ? '润洗孔' : '样品孔'}`;
   $('cur-well-badge').textContent = `当前 #${String(currentWell).padStart(2, '0')} · ${wellToAngle(currentWell).toFixed(1)}°`;
   $('d-well').textContent = `#${String(currentWell).padStart(2, '0')}`;
 }
@@ -190,15 +187,15 @@ function renderBatchTable() {
 function renderTaskPreview() {
   const active = tasks.findIndex(t => t.status.includes('注液'));
   const done = tasks.filter(t => t.status === '✓ 完成').length;
-  const start = Math.min(active >= 0 ? active : done, Math.max(0, tasks.length - 4));
-  $('task-count').textContent = tasks.length - done;
+  const start = Math.min(active >= 0 ? active : done, Math.max(0, tasks.length - 3));
+  $('task-count').textContent = tasks.length;
   $('task-total').textContent = '计划总量 ' + tasks.reduce((sum, t) => sum + t.volume_ml, 0).toFixed(2) + ' mL';
   $('task-done').textContent = done + ' / ' + tasks.length;
   $('dash-prog').value = $('batch-prog').value = done;
-  $('task-preview').innerHTML = tasks.slice(start, start + 4).map(t => `
-    <li class="task-line tone-${(t.well - 2) % 4}">
-      <div><strong>${String(t.well).padStart(2, '0')} 号样品孔</strong><small>${t.status}</small></div>
-      <div class="amount"><strong>${t.volume_ml.toFixed(2)} mL</strong><small>等待 ${t.wait_sec} s</small></div>
+  $('task-preview').innerHTML = tasks.slice(start, start + 3).map(t => `
+    <li class="task-line tone-${t.well % 3}">
+      <div><strong>${String(t.well).padStart(2, '0')} 号样品孔</strong><small>${t.status} · 孔后等待 ${t.wait_sec} s</small></div>
+      <b>${t.volume_ml.toFixed(2)} <small>mL</small></b>
     </li>`).join('');
 }
 
@@ -217,17 +214,14 @@ window.setEdition = (pro) => {
   if (!isPro) window.switchTab('dash');
 };
 
-window.switchTab = (name, panel) => {
-  const parent = { demo: 'device', calib: 'device', log: 'settings' }[name] || name;
-  $('page-title').textContent = $('tab-' + name).dataset.title;
+window.switchTab = (name) => {
   document.querySelectorAll('.tab-btn').forEach(b => {
-    const selected = b.dataset.tab === parent;
+    const selected = b.dataset.tab === name;
     b.classList.toggle('active', selected);
     b.setAttribute('aria-current', selected ? 'page' : 'false');
   });
   document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + name));
-  if (panel) $('panel-' + panel).scrollIntoView({ block: 'start' });
-  else window.scrollTo(0, 0);
+  window.scrollTo(0, 0);
   if (name === 'sim3d') {
     const iframe = $('sim-iframe');
     if (!iframe.getAttribute('src')) {
