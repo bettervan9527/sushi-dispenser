@@ -76,8 +76,14 @@
       <div class="grid-2">
         <div class="card">
           <div class="card-head">
-            <h2><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> 10 孔转盘交互视图 <span style="font-size:11.5px;font-weight:400;color:var(--muted);">（点击任意孔位直接定位）</span></h2>
-            <span id="cur-well-badge" class="domain-pill">当前 #01 · 0.0°</span>
+            <h2><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> <span id="disk-title">10 孔转盘交互视图</span> <span style="font-size:11.5px;font-weight:400;color:var(--muted);">（点击任意孔位直接定位）</span></h2>
+            <div class="row" style="gap:6px;">
+              <div class="seg-group" title="切换 10 孔 / 12 孔转盘规格">
+                <button id="nw-10" class="seg-btn active" onclick="setNumWells(10)">10孔</button>
+                <button id="nw-12" class="seg-btn" onclick="setNumWells(12)">12孔</button>
+              </div>
+              <span id="cur-well-badge" class="domain-pill">当前 #01 · 0.0°</span>
+            </div>
           </div>
           <div class="disk-wrap">
             <svg id="disk-svg" viewBox="-185 -200 370 380"></svg>
@@ -85,7 +91,7 @@
           <div class="row">
             <button class="btn-amber" onclick="doZero()">软清零 (#1=0°)</button>
             <button onclick="moveWell(1)">回 1 号润洗孔</button>
-            <button class="btn-blue" onclick="moveNextWell()">下一孔 (+36°)</button>
+            <button id="btn-next-well" class="btn-blue" onclick="moveNextWell()">下一孔 (+36°)</button>
             <button class="btn-purple pro-only" onclick="runTurntableDemo()"><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> 转盘独立演示</button>
           </div>
         </div>
@@ -106,7 +112,7 @@
               </div>
             </div>
             <div class="tel-block">
-              <div class="tel-title"><span><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> ID=2 10孔转盘 (DLE42 10:1)</span><span id="d-flag" class="badge badge-off">未连接</span></div>
+              <div class="tel-title"><span><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> <span id="disk-tel-title">ID=2 10孔转盘 (DLE42 10:1)</span></span><span id="d-flag" class="badge badge-off">未连接</span></div>
               <div class="tel-grid">
                 <div class="kpi"><div class="kpi-label">母线电压</div><div id="d-v" class="kpi-val">--</div></div>
                 <div class="kpi"><div class="kpi-label">相电流</div><div id="d-ma" class="kpi-val">--</div></div>
@@ -140,7 +146,7 @@
             <div class="card-head"><h2><svg class="icon" aria-hidden="true"><use href="#bolt"/></svg> 一键快捷批量分液</h2></div>
             <div class="row">
               <label class="chk"><input id="quick-preflush" type="checkbox" checked />分液前在 #1 润洗孔预充</label>
-              <button class="btn-green" onclick="runBatchTasks()">▶ 按任务表自动分液 (9孔)</button>
+              <button id="btn-quick-batch" class="btn-green" onclick="runBatchTasks()">▶ 按任务表自动分液 (9孔)</button>
             </div>
             <progress id="dash-prog" value="0" max="9"></progress>
             <div id="browser-tip" class="notice hidden"></div>
@@ -153,7 +159,7 @@
     <section id="tab-batch" class="tab-pane hidden">
       <div class="card">
         <div class="card-head">
-          <h2><svg class="icon" aria-hidden="true"><use href="#list"/></svg> 批量分液任务表（2~10 号样品瓶，单瓶安全上限 3.0 mL）</h2>
+          <h2><svg class="icon" aria-hidden="true"><use href="#list"/></svg> <span id="batch-title">批量分液任务表（2~10 号样品瓶，单瓶安全上限 3.0 mL）</span></h2>
           <div class="row">
             <input id="csv-file-input" type="file" accept=".csv" class="hidden" onchange="importCsvFile(event)" />
             <button onclick="document.getElementById('csv-file-input').click()">📂 导入 CSV</button>
@@ -173,10 +179,17 @@
     <!-- TAB 3: TURNTABLE DEMO -->
     <section id="tab-demo" class="tab-pane hidden">
       <div class="card" style="max-width:640px;">
-        <div class="card-head"><h2><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> 10 孔转盘独立演示参数（不联动蠕动泵）</h2></div>
+        <div class="card-head"><h2><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> <span id="demo-title">10 孔转盘独立演示参数（不联动蠕动泵）</span></h2></div>
+        <div class="row">
+          <span style="width:200px;color:var(--muted);">转盘孔数规格:</span>
+          <select id="d-wells" onchange="setNumWells(this.value)" style="width:220px;">
+            <option value="10">10 孔 (36°/孔 · #2~#10样品)</option>
+            <option value="12">12 孔 (30°/孔 · #2~#12样品)</option>
+          </select>
+        </div>
         <div class="row"><span style="width:200px;color:var(--muted);">初始化回零停顿 (s):</span><input id="d-init" type="number" step="0.5" value="2.0" style="width:110px;" /></div>
         <div class="row"><span style="width:200px;color:var(--muted);">1 号润洗孔停留 (s):</span><input id="d-rinse" type="number" step="0.5" value="5.0" style="width:110px;" /></div>
-        <div class="row"><span style="width:200px;color:var(--muted);">2~10 号孔每孔停留 (s):</span><input id="d-disp" type="number" step="0.5" value="4.0" style="width:110px;" /></div>
+        <div class="row"><span id="d-disp-lbl" style="width:200px;color:var(--muted);">2~10 号孔每孔停留 (s):</span><input id="d-disp" type="number" step="0.5" value="4.0" style="width:110px;" /></div>
         <div class="row"><span style="width:200px;color:var(--muted);">转盘转速 (°/s):</span><input id="d-speed" type="number" step="5" value="30" style="width:110px;" /></div>
         <div class="row"><span style="width:200px;color:var(--muted);">1 号孔角度微调 offset (°):</span><input id="d-offset" type="number" step="0.5" value="0" style="width:110px;" /></div>
         <div class="row" style="margin-top:6px;">
