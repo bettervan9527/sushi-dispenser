@@ -8,6 +8,7 @@ const defaultCfg = {
   suckBackMl: 0.1,
   dripWaitSec: 1.0,
   maxVialMl: 3.0,
+  numWells: 10,
   diskSpeed: 30,
   offset: 0,
   settleSec: 0.5,
@@ -17,16 +18,23 @@ const defaultCfg = {
 };
 
 let cfg = { ...defaultCfg, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') };
+cfg.numWells = Number(cfg.numWells) === 12 ? 12 : 10;
 let bus = null, pump = null, turntable = null;
 let busy = false, stopFlag = false, isPro = true, dialBuilt = false, visualDeg = 0;
 let currentWell = 1;
-let vialFills = [0.60, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-let tasks = Array.from({ length: 9 }, (_, i) => ({
-  well: i + 2,
-  volume_ml: Number((0.5 + i * 0.25).toFixed(2)),
-  wait_sec: 0.5,
-  status: '待命',
-}));
+const makeDefaultFills = (n) => [0.60, ...Array(n - 1).fill(0)];
+const makeDefaultTasks = (n) => {
+  const cnt = n - 1;
+  return Array.from({ length: cnt }, (_, i) => ({
+    well: i + 2,
+    volume_ml: Number((0.5 + (cnt > 1 ? (i * 2.0) / (cnt - 1) : 0)).toFixed(2)),
+    wait_sec: 0.5,
+    status: '待命',
+  }));
+};
+let vialFills = makeDefaultFills(cfg.numWells);
+let tasks = makeDefaultTasks(cfg.numWells);
+const stepDeg = () => 360 / cfg.numWells;
 
 const $ = (id) => document.getElementById(id);
 
@@ -53,6 +61,7 @@ function resetTelemetryUI() {
 }
 
 function saveSettings() {
+  cfg.numWells = Number($('d-wells')?.value) === 12 ? 12 : 10;
   cfg.diskSpeed = Number($('d-speed').value) || 30;
   cfg.offset = Number($('d-offset').value) || 0;
   cfg.initHold = Number($('d-init').value) || 2.0;
@@ -63,6 +72,36 @@ function saveSettings() {
   log('参数已保存到浏览器本地存储。');
 }
 
+function syncWellLabels() {
+  const n = cfg.numWells;
+  const sd = stepDeg();
+  if ($('d-wells')) $('d-wells').value = String(n);
+  if ($('nw-10')) $('nw-10').classList.toggle('active', n === 10);
+  if ($('nw-12')) $('nw-12').classList.toggle('active', n === 12);
+  if ($('disk-title')) $('disk-title').textContent = `${n} 孔转盘交互视图`;
+  if ($('disk-tel-title')) $('disk-tel-title').textContent = `💿 ID=2 ${n}孔转盘 (DLE42 10:1)`;
+  if ($('btn-next-well')) $('btn-next-well').textContent = `下一孔 (+${sd}°)`;
+  if ($('btn-quick-batch')) $('btn-quick-batch').textContent = `▶ 按任务表自动分液 (${n - 1}孔)`;
+  if ($('batch-title')) $('batch-title').textContent = `📋 批量分液任务表（2~${n} 号样品瓶，单瓶安全上限 3.0 mL）`;
+  if ($('demo-title')) $('demo-title').textContent = `💿 ${n} 孔转盘独立演示参数（不联动蠕动泵）`;
+  if ($('d-disp-lbl')) $('d-disp-lbl').textContent = `2~${n} 号孔每孔停留 (s):`;
+}
+
+window.setNumWells = (val) => {
+  const n = Number(val) === 12 ? 12 : 10;
+  if (n === cfg.numWells && dialBuilt) return;
+  cfg.numWells = n;
+  if (currentWell > n) currentWell = 1;
+  vialFills = makeDefaultFills(n);
+  tasks = makeDefaultTasks(n);
+  dialBuilt = false;
+  syncWellLabels();
+  renderDiskSvg();
+  renderBatchTable();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+  log(`已切换转盘规格为 ${n} 孔 (${stepDeg()}°/孔)。`);
+};
+
 function hydrateInputs() {
   $('d-init').value = cfg.initHold;
   $('d-rinse').value = cfg.rinseWait;
@@ -70,6 +109,7 @@ function hydrateInputs() {
   $('d-speed').value = cfg.diskSpeed;
   $('d-offset').value = cfg.offset;
   $('cal-revs').value = cfg.revsPerMl;
+  syncWellLabels();
   if (!WebModbusBus.isSupported()) {
     const tip = $('browser-tip');
     tip.classList.remove('hidden');
@@ -78,8 +118,8 @@ function hydrateInputs() {
 }
 
 function wellToAngle(w) {
-  if (w < 1 || w > 10) throw new Error(`孔号 ${w} 超出范围 (1~10)`);
-  return cfg.offset + (w - 1) * 36;
+  if (w < 1 || w > cfg.numWells) throw new Error(`孔号 ${w} 超出范围 (1~${cfg.numWells})`);
+  return cfg.offset + (w - 1) * stepDeg();
 }
 
 function validateVol(v) {
@@ -90,31 +130,33 @@ function validateVol(v) {
   return n;
 }
 
-// ---- Render Interactive 10-Well SVG Turntable with Smooth Rotary Animation ----
+// ---- Render Interactive N-Well SVG Turntable with Smooth Rotary Animation ----
 function buildDiskSvgOnce() {
   const svg = $('disk-svg');
+  const n = cfg.numWells;
+  const sd = stepDeg();
   const R = 138, orbit = 96;
   let ticks = '';
-  for (let i = 0; i < 10; i++) {
-    const ta = -Math.PI / 2 + (i * Math.PI * 2) / 10;
+  for (let i = 0; i < n; i++) {
+    const ta = -Math.PI / 2 + (i * Math.PI * 2) / n;
     const x1 = Math.cos(ta) * (R + 4), y1 = Math.sin(ta) * (R + 4);
     const x2 = Math.cos(ta) * (R + 11), y2 = Math.sin(ta) * (R + 11);
     ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="rgba(148,163,184,0.45)" stroke-width="1.5"/>`;
   }
   let wells = '';
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < n; i++) {
     const w = i + 1;
-    const a = -Math.PI / 2 + (i * Math.PI * 2) / 10;
+    const a = -Math.PI / 2 + (i * Math.PI * 2) / n;
     const x = Math.cos(a) * orbit, y = Math.sin(a) * orbit;
-    const r = w === 1 ? 24 : 20;
+    const r = w === 1 ? (n === 12 ? 21 : 24) : (n === 12 ? 17.5 : 20);
     wells += `
       <g class="well-node" onclick="window.moveWell(${w})">
-        <title>孔位 #${w} (${((w - 1) * 36).toFixed(0)}°) · 点击直接旋转定位</title>
+        <title>孔位 #${w} (${((w - 1) * sd).toFixed(0)}°) · 点击直接旋转定位</title>
         <circle id="wr-${w}" class="w-ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${w === 1 ? '#78350f' : '#090e1a'}" stroke="${w === 1 ? '#f59e0b' : '#475569'}" stroke-width="1.6"/>
         <circle id="wl-${w}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="0" fill="${w === 1 ? 'rgba(245,158,11,0.65)' : 'rgba(56,189,248,0.68)'}"/>
         <g id="wt-${w}" class="w-lbl" style="transform-origin:${x.toFixed(1)}px ${y.toFixed(1)}px">
-          <text x="${x.toFixed(1)}" y="${(y + (w === 1 ? -2 : 4)).toFixed(1)}" text-anchor="middle" fill="#f8fafc" font-size="${w === 1 ? 10.5 : 12}" font-weight="700">${w}</text>
-          ${w === 1 ? `<text x="${x.toFixed(1)}" y="${(y + 10).toFixed(1)}" text-anchor="middle" fill="#fde68a" font-size="8.5" font-weight="600">润洗</text>` : ''}
+          <text x="${x.toFixed(1)}" y="${(y + (w === 1 ? -2 : 4)).toFixed(1)}" text-anchor="middle" fill="#f8fafc" font-size="${w === 1 ? 10 : 11.5}" font-weight="700">${w}</text>
+          ${w === 1 ? `<text x="${x.toFixed(1)}" y="${(y + 9.5).toFixed(1)}" text-anchor="middle" fill="#fde68a" font-size="8" font-weight="600">润洗</text>` : ''}
         </g>
       </g>
     `;
@@ -143,7 +185,8 @@ function buildDiskSvgOnce() {
 
 function renderDiskSvg() {
   if (!dialBuilt) buildDiskSvgOnce();
-  const targetDeg = (currentWell - 1) * 36;
+  const n = cfg.numWells;
+  const targetDeg = (currentWell - 1) * stepDeg();
   const curMod = ((visualDeg % 360) + 360) % 360;
   let diff = targetDeg - curMod;
   if (diff > 180) diff -= 360;
@@ -155,8 +198,8 @@ function renderDiskSvg() {
   $('web-c-well').textContent = `#${String(currentWell).padStart(2, '0')}`;
   $('web-c-deg').textContent = `${wellToAngle(currentWell).toFixed(0)}°`;
 
-  for (let i = 0; i < 10; i++) {
-    const w = i + 1, r = w === 1 ? 24 : 20, isAct = w === currentWell;
+  for (let i = 0; i < n; i++) {
+    const w = i + 1, r = w === 1 ? (n === 12 ? 21 : 24) : (n === 12 ? 17.5 : 20), isAct = w === currentWell;
     const fillPct = Math.min(1, Math.max(0, vialFills[i] || 0));
     const ring = $(`wr-${w}`), liq = $(`wl-${w}`), lbl = $(`wt-${w}`);
     if (ring) {
@@ -172,10 +215,11 @@ function renderDiskSvg() {
 
 function renderBatchTable() {
   const tbody = $('batch-tbody');
+  const sd = stepDeg();
   tbody.innerHTML = tasks.map((t, i) => `
     <tr>
       <td><strong>#${String(t.well).padStart(2, '0')} 样品瓶</strong></td>
-      <td style="font-family:Consolas;color:var(--muted);">${((t.well - 1) * 36).toFixed(1)}°</td>
+      <td style="font-family:Consolas;color:var(--muted);">${((t.well - 1) * sd).toFixed(1)}°</td>
       <td><input type="number" step="0.1" min="0" max="3" value="${t.volume_ml}" style="width:92px;" onchange="window._setTask(${i},'volume_ml',this.value)"/></td>
       <td><input type="number" step="0.1" min="0" value="${t.wait_sec}" style="width:82px;" onchange="window._setTask(${i},'wait_sec',this.value)"/></td>
       <td id="tsk-st-${i}" style="font-weight:600;color:${t.status.includes('✓') ? '#4ade80' : (t.status.includes('注液') ? '#38bdf8' : (t.status.includes('中止') ? '#f87171' : '#94a3b8'))};">${t.status}</td>
@@ -324,7 +368,7 @@ window.doZero = () => runLocked(async () => {
 });
 
 window.moveWell = (w) => runLocked(() => _moveWell(w, true));
-window.moveNextWell = () => window.moveWell((currentWell % 10) + 1);
+window.moveNextWell = () => window.moveWell((currentWell % cfg.numWells) + 1);
 window.doDispense = () => runLocked(() => _dispense($('dash-vol').value, $('dash-sb').checked, true));
 window.doCalibDispense = () => runLocked(() => _dispense(1.0, false, true));
 window.doPreflush = () => runLocked(async () => {
@@ -350,16 +394,16 @@ window.runTurntableDemo = () => runLocked(async () => {
   saveSettings();
   if (!turntable) throw new Error('转盘 (ID=2) 未连接');
   await turntable.zero(); currentWell = 1; renderDiskSvg();
-  log(`[独立演示] 回零停顿 ${cfg.initHold}s -> #01 润洗孔停留 ${cfg.rinseWait}s...`);
+  log(`[独立演示 · ${cfg.numWells}孔] 回零停顿 ${cfg.initHold}s -> #01 润洗孔停留 ${cfg.rinseWait}s...`);
   await waitInterruptible(cfg.initHold);
   await waitInterruptible(cfg.rinseWait);
-  for (let w = 2; w <= 10; w++) {
+  for (let w = 2; w <= cfg.numWells; w++) {
     await _moveWell(w, true);
     log(`[独立演示] #${String(w).padStart(2, '0')} 孔停留 ${cfg.dispenseWait}s (模拟注液)...`);
     await waitInterruptible(cfg.dispenseWait);
   }
   await _moveWell(1, false);
-  log('[独立演示] 10 孔转盘演示完成！');
+  log(`[独立演示] ${cfg.numWells} 孔转盘演示完成！`);
 });
 
 window.runBatchTasks = () => runLocked(async () => {
@@ -383,7 +427,7 @@ window.runBatchTasks = () => runLocked(async () => {
       $('dash-prog').value = $('batch-prog').value = i + 1;
     }
     await _moveWell(1, false);
-    log('全部 9 孔批量分液完成！');
+    log(`全部 ${tasks.length} 孔批量分液完成！`);
   } catch (err) {
     tasks.forEach(t => {
       if (t.status === '注液中...' || t.status === '排队中') t.status = '已中止';
@@ -394,7 +438,12 @@ window.runBatchTasks = () => runLocked(async () => {
 });
 
 window.fillGradient = () => {
-  tasks.forEach((t, i) => { t.volume_ml = Number((0.5 + i * 0.25).toFixed(2)); t.wait_sec = 0.5; t.status = '待命'; });
+  const cnt = tasks.length;
+  tasks.forEach((t, i) => {
+    t.volume_ml = Number((0.5 + (cnt > 1 ? (i * 2.0) / (cnt - 1) : 0)).toFixed(2));
+    t.wait_sec = 0.5;
+    t.status = '待命';
+  });
   renderBatchTable();
 };
 
