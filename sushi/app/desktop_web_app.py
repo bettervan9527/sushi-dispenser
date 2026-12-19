@@ -1,6 +1,6 @@
 """
-Unified Desktop Shell for cc牌回转寿司(3店) EXEs (Pro & Lite).
-- Pixel-consistent UI with the web console (https://sushi-dispenser.vagano.cn)
+Unified Material-3 Desktop Shell for cc牌回转寿司(3店) EXEs (Pro & Lite).
+- Pixel-consistent with https://sushi-dispenser.vagano.cn/ (Day/Night themes, 10/12-well switch)
 - Backed by Win32 ctypes serial (motor_core.SushiAppController, zero pip deps)
 - Bundles sim3d.html for the embedded "3D 仿真与接线图" tab
 - Launches Edge/Chrome in --app --guest --disable-sync mode with heartbeat keep-alive
@@ -28,197 +28,110 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>__TITLE__</title>
   <style>
-    :root {
-      --bg: #060b16;
-      --bg-grad: radial-gradient(circle at 20% 0%, #172554 0%, #0b1120 45%, #060b16 100%);
-      --surface: rgba(15, 23, 42, 0.82);
-      --card: rgba(30, 41, 59, 0.72);
-      --card-solid: #162033;
-      --border: rgba(148, 163, 184, 0.18);
-      --border-strong: rgba(148, 163, 184, 0.34);
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --blue: #3b82f6;
-      --blue-d: #2563eb;
-      --green: #22c55e;
-      --green-d: #16a34a;
-      --red: #ef4444;
-      --red-d: #dc2626;
-      --amber: #f59e0b;
-      --cyan: #38bdf8;
-      --purple: #8b5cf6;
+    :root {color-scheme:light; --bg:#f3f5f8; --card:#ffffff; --line:#d3dae4; --ink:#202b3b; --muted:#516074; --blue:#255988;
+      --brand: #e4edf8;
+      --pill: #eaf0f6;
+      --pill-ink: #38485c;
+      --offline: #667587;
+      --control: #f7f9fc;
+      --danger-bg: #ffedf0;
+      --danger-ink: #983646;
+      --danger-line: #deabb1;
+      --stage: #f4f7fa;
+      --stage-line: #d9e1ea;
+      --pump-bg: #eaf5fa;
+      --pump-line: #2681ab;
+      --disk-bg: #f1effa;
+      --disk-line: #836baa;
+      --kpi-label: #4c5c70;
+      --on-blue: #fff;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-      background: var(--bg-grad);
-      background-attachment: fixed;
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      -webkit-font-smoothing: antialiased;
+    :root[data-theme="night"] {color-scheme:dark; --bg:#111217; --card:#1b1c21; --line:#383940; --ink:#e1e1e7; --muted:#b5b6c0; --blue:#abc9fa;
+      --brand: #253040;
+      --pill: #2a2c34;
+      --pill-ink: #d0d2dd;
+      --offline: #888995;
+      --control: #27282f;
+      --danger-bg: #34252b;
+      --danger-ink: #f0babe;
+      --danger-line: #583941;
+      --stage: #16171b;
+      --stage-line: #31323a;
+      --pump-bg: #162e3a;
+      --pump-line: #07acf0;
+      --disk-bg: #242231;
+      --disk-line: #926acf;
+      --kpi-label: #bfc1cd;
+      --on-blue: #14243b;
     }
-
-    /* Header */
-    header {
-      position: sticky; top: 0; z-index: 30;
-      background: rgba(9, 14, 28, 0.88);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 20px;
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
-    }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .logo-badge {
-      width: 34px; height: 34px; border-radius: 10px;
-      background: linear-gradient(135deg, #2563eb, #0ea5e9);
-      display: grid; place-items: center; font-size: 18px;
-      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
-    }
-    .brand-txt h1 { font-size: 15px; font-weight: 700; letter-spacing: 0.2px; }
-    .brand-sub { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 11px; color: var(--muted); }
-    .domain-pill {
-      padding: 1px 7px; border-radius: 999px; font-family: Consolas, monospace;
-      background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.28);
-    }
-    .conn-pill {
-      display: inline-flex; align-items: center; gap: 5px;
-      padding: 1px 8px; border-radius: 999px; font-size: 11px;
-      background: rgba(148, 163, 184, 0.14); color: #cbd5e1;
-    }
-    .conn-dot { width: 7px; height: 7px; border-radius: 50%; background: #64748b; }
-    .conn-pill.live { background: rgba(34, 197, 94, 0.16); color: #86efac; }
-    .conn-pill.live .conn-dot { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
-    .conn-pill.sim { background: rgba(245, 158, 11, 0.16); color: #fde68a; }
-    .conn-pill.sim .conn-dot { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
-
-    .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    select, input[type="number"], input[type="text"] {
-      background: rgba(9, 14, 28, 0.9); color: var(--text);
-      border: 1px solid var(--border); border-radius: 7px;
-      padding: 6px 9px; font-size: 12.5px; font-family: Consolas, monospace;
-      outline: none; transition: border-color 0.15s;
-    }
-    select:focus, input:focus { border-color: var(--cyan); }
-    label.chk {
-      display: inline-flex; align-items: center; gap: 5px; font-size: 12px;
-      color: var(--muted); cursor: pointer; user-select: none;
-    }
-    label.chk input { accent-color: var(--blue); width: 14px; height: 14px; }
-
-    button {
-      background: rgba(30, 41, 59, 0.9); color: var(--text);
-      border: 1px solid var(--border); border-radius: 8px;
-      padding: 6px 12px; font-size: 12.5px; font-weight: 600;
-      cursor: pointer; transition: all 0.15s ease;
-    }
-    button:hover { border-color: var(--border-strong); transform: translateY(-1px); }
-    button:active { transform: translateY(0); }
-    .btn-blue { background: linear-gradient(135deg, #2563eb, #3b82f6); border-color: transparent; color: #fff; box-shadow: 0 2px 10px rgba(37,99,235,0.3); }
-    .btn-green { background: linear-gradient(135deg, #16a34a, #22c55e); border-color: transparent; color: #fff; box-shadow: 0 2px 10px rgba(22,163,74,0.3); }
-    .btn-red { background: linear-gradient(135deg, #dc2626, #ef4444); border-color: transparent; color: #fff; box-shadow: 0 2px 12px rgba(220,38,38,0.38); }
-    .btn-amber { background: linear-gradient(135deg, #d97706, #f59e0b); border-color: transparent; color: #fff; }
-    .btn-cyan { background: linear-gradient(135deg, #0284c7, #0ea5e9); border-color: transparent; color: #fff; }
-    .btn-purple { background: linear-gradient(135deg, #6d28d9, #8b5cf6); border-color: transparent; color: #fff; }
-    .hidden { display: none !important; }
-
-    /* Navigation Tabs */
-    .tabs {
-      display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 20px 0;
-      background: rgba(15, 23, 42, 0.55); border-bottom: 1px solid var(--border);
-    }
-    .tab-btn {
-      background: transparent; border: 1px solid transparent; border-bottom: none;
-      border-radius: 9px 9px 0 0; padding: 8px 15px; color: var(--muted); font-size: 13px;
-      transform: none !important;
-    }
-    .tab-btn:hover { color: var(--text); background: rgba(30, 41, 59, 0.45); }
-    .tab-btn.active {
-      color: #fff; background: rgba(30, 41, 59, 0.85);
-      border-color: var(--border); box-shadow: inset 0 2px 0 var(--cyan);
-    }
-
-    /* Main Content */
-    main { flex: 1; padding: 16px 20px; max-width: 1360px; width: 100%; margin: 0 auto; }
-    .grid-2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; align-items: start; }
-    @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
-
-    .card {
-      background: var(--card);
-      backdrop-filter: blur(10px);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 16px;
-      display: flex; flex-direction: column; gap: 12px;
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
-    }
-    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .card h2 { font-size: 14px; font-weight: 700; color: #e2e8f0; display: flex; align-items: center; gap: 6px; }
-    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-
-    /* Telemetry KPI Grid */
-    .tel-block {
-      background: rgba(9, 14, 28, 0.72); border: 1px solid var(--border);
-      border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
-    }
-    .tel-title { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; color: #93c5fd; }
-    .tel-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-    .kpi {
-      background: rgba(30, 41, 59, 0.55); border-radius: 7px; padding: 6px 8px; text-align: center;
-    }
-    .kpi-label { font-size: 10.5px; color: var(--muted); }
-    .kpi-val { font-size: 13.5px; font-weight: 700; font-family: Consolas, monospace; margin-top: 2px; color: #f8fafc; }
-    .badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
-    .badge-ok { background: rgba(34,197,94,0.18); color: #86efac; }
-    .badge-off { background: rgba(148,163,184,0.18); color: #94a3b8; }
-    .badge-err { background: rgba(239,68,68,0.2); color: #fca5a5; }
-
-    /* Turntable SVG Stage */
-    .disk-wrap {
-      display: flex; align-items: center; justify-content: center;
-      background: radial-gradient(circle at 50% 50%, #111c33 0%, #070c18 100%);
-      border: 1px solid var(--border); border-radius: 12px; padding: 14px; min-height: 375px;
-    }
-    .disk-wrap svg { width: 100%; max-width: 410px; height: auto; filter: drop-shadow(0 12px 24px rgba(0,0,0,0.45)); }
-    .well-node { cursor: pointer; }
-    .well-node:hover .w-ring { stroke: #7dd3fc !important; }
-    #web-dial-rotor { transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1); transform-origin: 0px 0px; }
-    .w-lbl { transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1); pointer-events: none; user-select: none; }
-    .w-lbl text { pointer-events: none; user-select: none; }
-
-    /* Table & Progress */
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
-    th { color: #93c5fd; font-size: 12px; background: rgba(9, 14, 28, 0.55); }
-    tr:hover td { background: rgba(51, 65, 85, 0.25); }
-    progress { width: 100%; height: 9px; border-radius: 999px; overflow: hidden; accent-color: var(--green); }
-
-    /* Logs & Notice */
-    #log-box {
-      background: #040812; color: #cbd5e1; border: 1px solid var(--border); border-radius: 10px;
-      padding: 12px; font-family: Consolas, monospace; font-size: 12px; line-height: 1.55;
-      height: 440px; overflow-y: auto; white-space: pre-wrap; user-select: text;
-    }
-    #mini-log {
-      background: rgba(6, 11, 22, 0.92); color: #94a3b8; border-top: 1px solid var(--border);
-      padding: 8px 20px; font-family: Consolas, monospace; font-size: 12px;
-      display: flex; justify-content: space-between; align-items: center; gap: 12px;
-    }
-    .sim-frame { width: 100%; height: calc(100vh - 190px); min-height: 540px; border: 1px solid var(--border); border-radius: 12px; background: #070c18; }
-    .notice {
-      background: rgba(245, 158, 11, 0.11); border: 1px solid rgba(245, 158, 11, 0.35);
-      color: #fde68a; border-radius: 9px; padding: 9px 12px; font-size: 12px; line-height: 1.55;
-    }
-    ::-webkit-scrollbar { width: 7px; height: 7px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+    * {box-sizing:border-box}
+    body {margin:0; min-height:100vh; display:flex; flex-direction:column; background:var(--bg); color:var(--ink); font:14px/1.45 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; font-variant-numeric:tabular-nums}
+    h1,h2 {margin:0} h1 {font-size:16px} h2 {display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:17px} h2 span {font-size:12px; font-weight:400; color:var(--muted)}
+    .defs {position:absolute; width:0; height:0} .icon {width:19px; height:19px; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; fill:none; color:var(--blue); flex:none}
+    header,.tabs,footer {padding:12px 20px; border-bottom:1px solid var(--line)}
+    header,.brand,.brand-sub,.bar,.tabs,.row,.card-head,.tel-title,.chk,.seg-group,button {display:flex; align-items:center; gap:8px}
+    header,.card-head,.tel-title,footer {justify-content:space-between} header,.bar,.row,.card-head,.tabs {flex-wrap:wrap}
+    .brand {gap:12px} .logo-badge {border-radius:10px; background:var(--brand); padding:8px; display:grid; place-items:center} .logo-badge .icon {width:25px;height:25px}
+    .brand-sub {font-size:11px; color:var(--muted); margin-top:3px} .domain-pill,.badge {border-radius:20px; background:var(--pill); color:var(--pill-ink); padding:3px 9px; font-size:12px}
+    .conn-dot {display:inline-block; background:var(--offline); width:6px; height:6px; border-radius:50%; margin-right:5px}
+    button,select,input {font:inherit} button,select,input[type=number] {padding:7px 10px; border:1px solid var(--line); border-radius:9px; background:var(--control); color:var(--ink); font-size:12px; font-weight:550}
+    input[type=checkbox] {appearance:none; width:14px; height:14px; margin:0; background:var(--blue); border-radius:4px; display:grid; place-items:center} input[type=checkbox]:not(:checked) {background:var(--card); border:1px solid var(--muted)} input:checked::after {content:'✓'; font-weight:800; font-size:11px; color:var(--on-blue)}
+    .chk {font-size:12px; color:var(--muted); gap:5px} .seg-group {gap:0; padding:2px; border:1px solid var(--line); border-radius:20px} .seg-btn,.tab-btn {border:0; background:transparent; color:var(--muted); border-radius:18px}
+    .active,.btn-blue {background:var(--blue); color:var(--on-blue)} .active .icon,.btn-blue .icon {color:inherit}
+    .btn-red {background:var(--danger-bg); color:var(--danger-ink); border-color:var(--danger-line)} .tabs {background:var(--card); padding-block:9px} .tab-btn {padding-inline:13px}
+    main {width:min(100%,1360px); margin:0 auto; padding:16px 20px; flex:1}
+    .grid-2 {display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:16px; align-items:start}
+    .stack,.card,.tel-block {display:grid; gap:13px} .card {min-width:0; padding:16px; background:var(--card); border:1px solid var(--line); border-radius:15px}
+    .disk-wrap {background:var(--stage); border:1px solid var(--stage-line); border-radius:12px; display:grid; place-items:center; padding:8px; min-height:375px} #disk-svg {width:min(100%,410px); height:auto}
+    .tel-block {background:var(--pump-bg); border-left:5px solid var(--pump-line); border-radius:9px; padding:11px 13px; gap:9px} .tel-block + .tel-block {background:var(--disk-bg); border-color:var(--disk-line)}
+    .tel-title {font-weight:650} .tel-title>span:first-child {display:flex;align-items:center;gap:6px} .badge {background:var(--pill);font-size:11px}
+    .tel-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px} .kpi-label {font-size:12px;color:var(--kpi-label)} .kpi-val {font-weight:700;font-size:16px}
+    #dash-vol {width:74px} progress {accent-color:var(--blue); width:100%; height:7px} .hidden {display:none !important}
+    footer {display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);border-bottom:0;background:var(--card);font-size:12px;color:var(--muted)}
+    @media(max-width:960px){.grid-2 {grid-template-columns:minmax(0,1fr)}}
+    @media(max-width:600px){header,.tabs,main,footer{padding:12px}.tabs{gap:4px}.disk-wrap{min-height:0}.card{padding:13px}.grid-2,.stack{gap:12px}}
+    button, .chk, .well-node {cursor:pointer}
+    button:hover {border-color:var(--blue)}
+    :focus-visible {outline:2px solid var(--blue);outline-offset:2px}
+    .conn-pill.live .conn-dot,.conn-pill.sim .conn-dot {background:var(--pump-line)}
+    .badge-err {background:var(--danger-bg);color:var(--danger-ink)}
+    .table-wrap {overflow-x:auto}
+    table {width:100%;border-collapse:collapse;white-space:nowrap}
+    th,td {padding:8px;text-align:left;border-bottom:1px solid var(--line)}
+    th,.notice {background:var(--pill);color:var(--pill-ink)}
+    .notice,#log-box {padding:12px;border-radius:10px}
+    #log-box {height:52vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--stage);font:13px/1.5 Consolas,monospace}
+    #mini-log {overflow-wrap:anywhere}
+    .sim-frame {width:100%;height:72vh;border:1px solid var(--line);border-radius:12px}
+    a {color:var(--blue)}
+    #web-dial-rotor,.w-lbl {transition:transform .58s cubic-bezier(.22,1,.36,1)}
+    .w-lbl {pointer-events:none;user-select:none}
+    #disk-svg text {fill:var(--ink)}
+    #disk-svg > text:first-of-type,#disk-svg polygon {fill:var(--blue)}
+    #web-dial-rotor > circle:first-child {fill:var(--pill);stroke:var(--offline)}
+    .w-ring,#disk-svg > circle {fill:var(--card);stroke:var(--offline)}
+    .w-ring[stroke-width="3.5"] {fill:var(--brand);stroke:var(--blue)}
+    :root:not([data-theme="night"]) [id^="tsk-st-"] {color:var(--ink) !important}
   </style>
 </head>
 <body>
+<svg class="defs" aria-hidden="true"><defs>
+  <symbol id="bolt" viewBox="0 0 24 24"><path d="m14 2-11 13h9l-2 7 11-13h-9z"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h8m-8 4h5m5-2 2 2 4-4"/></symbol>
+  <symbol id="disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 6h.01M7 10h.01m1 6h.01m8 0h.01m1-6h.01"/></symbol>
+  <symbol id="drop" viewBox="0 0 24 24"><path d="M12 2C10 7 4.5 11.5 4.5 15a7.5 7.5 0 0 0 15 0C19.5 11.5 14 7 12 2Z"/><path d="M8.3 15a3.7 3.7 0 0 0 3.7 3.7"/></symbol>
+  <symbol id="meter" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="15" rx="2"/><path d="M6 12h3l2-4 3 7 2-4h2m-10 11h8"/></symbol>
+  <symbol id="plug" viewBox="0 0 24 24"><path d="M8 3v5m8-5v5M5 8h14v2a7 7 0 0 1-14 0V8Zm7 9v4"/></symbol>
+  <symbol id="scale" viewBox="0 0 24 24"><path d="M3 20h18M6 17l1-6h10l1 6ZM6 7h12m-6 0v4"/><circle cx="12" cy="14.3" r=".7"/></symbol>
+  <symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Zm-9 5 9 5 9-5m-9 5v10"/></symbol>
+  <symbol id="log" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5"/></symbol>
+  <symbol id="layers" viewBox="0 0 24 24"><path d="m2 9 10-6 10 6-10 6z" fill="currentColor" stroke="none"/><path d="m5 13 7 4 7-4v4l-7 4-7-4z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="wrench" viewBox="0 0 24 24"><path d="M14 7a5 5 0 0 0-7-4l3 3-1 3-3 1-3-3a5 5 0 0 0 7 7l7 7a2.8 2.8 0 0 0 4-4l-7-7a5 5 0 0 0 0-3Z"/></symbol>
+</defs></svg>
+
   <header>
     <div class="brand">
-      <div class="logo-badge">🍣</div>
+      <div class="logo-badge"><svg class="icon" aria-hidden="true"><use href="#disc"/></svg></div>
       <div class="brand-txt">
         <h1>cc牌回转寿司(3店) · 双电机自动分液控制台</h1>
         <div class="brand-sub">
@@ -229,8 +142,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
 
     <div class="bar">
-      <select id="sel-port" title="串口号" style="width:94px;"></select>
-      <button onclick="refreshPorts()" title="刷新本机 COM 串口" style="padding:6px 9px;">↻</button>
+      <label class="chk">外观
+        <select id="theme-select" aria-label="界面外观">
+          <option value="day">日间</option>
+          <option value="night">夜间</option>
+        </select>
+      </label>
+      <select id="sel-port" title="串口号" style="width:90px;"></select>
+      <button onclick="refreshPorts()" title="刷新本机 COM 串口" style="padding:7px 9px;">↻</button>
       <select id="baud-select" title="RS485 波特率">
         <option value="115200" selected>115200 bps</option>
         <option value="9600">9600 bps</option>
@@ -238,20 +157,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       </select>
       <label class="chk"><input id="chk-pump" type="checkbox" checked />蠕动泵(ID1)</label>
       <label class="chk"><input id="chk-disk" type="checkbox" checked />转盘(ID2)</label>
-      <label class="chk" style="color:#fde68a;"><input id="chk-sim" type="checkbox" onchange="onSimToggle()" />模拟演示</label>
-      <button id="btn-connect" class="btn-blue" onclick="toggleConnect()">🔌 连接总线</button>
-      <button onclick="apiCall('/api/release_stall')">🔓 解除堵转</button>
-      <button class="btn-red" onclick="apiCall('/api/estop')">🛑 紧急急停</button>
+      <label class="chk"><input id="chk-sim" type="checkbox" onchange="onSimToggle()" />模拟演示</label>
+      <button id="btn-connect" class="btn-blue" onclick="toggleConnect()"><svg class="icon" aria-hidden="true"><use href="#plug"/></svg> 连接总线</button>
+      <button onclick="apiCall('/api/release_stall')">解除堵转</button>
+      <button class="btn-red" onclick="apiCall('/api/estop')">紧急急停</button>
     </div>
   </header>
 
   <nav id="tab-nav" class="tabs">
-    <button class="tab-btn active" data-tab="dash" onclick="switchTab('dash')">🎛 可视化操控台</button>
-    <button class="tab-btn __PRO_ONLY__" data-tab="batch" onclick="switchTab('batch')">📋 批量分液 (CSV)</button>
-    <button class="tab-btn __PRO_ONLY__" data-tab="demo" onclick="switchTab('demo')">💿 转盘独立演示</button>
-    <button class="tab-btn __PRO_ONLY__" data-tab="calib" onclick="switchTab('calib')">⚖ 标定与电机维护</button>
-    <button class="tab-btn" data-tab="sim3d" onclick="switchTab('sim3d')">🧊 3D 仿真与接线图</button>
-    <button class="tab-btn __PRO_ONLY__" data-tab="log" onclick="switchTab('log')">📡 Modbus 监控日志</button>
+    <button class="tab-btn active" data-tab="dash" onclick="switchTab('dash')"><svg class="icon" aria-hidden="true"><use href="#layers"/></svg> 可视化操控台</button>
+    <button class="tab-btn __PRO_ONLY__" data-tab="batch" onclick="switchTab('batch')"><svg class="icon" aria-hidden="true"><use href="#list"/></svg> 批量分液 (CSV)</button>
+    <button class="tab-btn __PRO_ONLY__" data-tab="demo" onclick="switchTab('demo')"><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> 转盘独立演示</button>
+    <button class="tab-btn __PRO_ONLY__" data-tab="calib" onclick="switchTab('calib')"><svg class="icon" aria-hidden="true"><use href="#scale"/></svg> 标定与电机维护</button>
+    <button class="tab-btn" data-tab="sim3d" onclick="switchTab('sim3d')"><svg class="icon" aria-hidden="true"><use href="#cube"/></svg> 3D 仿真与接线图</button>
+    <button class="tab-btn __PRO_ONLY__" data-tab="log" onclick="switchTab('log')"><svg class="icon" aria-hidden="true"><use href="#log"/></svg> Modbus 监控日志</button>
   </nav>
 
   <main>
@@ -260,28 +179,34 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div class="grid-2">
         <div class="card">
           <div class="card-head">
-            <h2>💿 10 孔转盘交互视图 <span style="font-size:11.5px;font-weight:400;color:var(--muted);">（点击任意孔位直接定位）</span></h2>
-            <span id="cur-well-badge" class="domain-pill">当前 #01 · 0.0°</span>
+            <h2><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> <span id="disk-title" style="font-size:inherit;font-weight:700;color:var(--ink);">12 孔转盘交互视图</span> <span>（点击任意孔位直接定位）</span></h2>
+            <div class="row" style="gap:6px;">
+              <div class="seg-group" title="切换 10 孔 / 12 孔转盘规格">
+                <button id="nw-10" class="seg-btn" onclick="setNumWells(10)">10孔</button>
+                <button id="nw-12" class="seg-btn active" onclick="setNumWells(12)">12孔</button>
+              </div>
+              <span id="cur-well-badge" class="domain-pill">当前 #01 · 0.0°</span>
+            </div>
           </div>
           <div class="disk-wrap">
             <svg id="disk-svg" viewBox="-185 -200 370 380"></svg>
           </div>
           <div class="row">
-            <button class="btn-amber" onclick="apiCall('/api/zero')">🎯 软清零 (#1=0°)</button>
+            <button class="btn-amber" onclick="apiCall('/api/zero')">软清零 (#1=0°)</button>
             <button onclick="moveWell(1)">回 1 号润洗孔</button>
-            <button class="btn-blue" onclick="moveWell((currentWell % 10) + 1)">下一孔 (+36°)</button>
-            <button class="btn-purple __PRO_ONLY__" onclick="runTurntableDemo()">💿 转盘独立演示</button>
+            <button id="btn-next-well" class="btn-blue" onclick="moveWell((currentWell % numWells) + 1)">下一孔 (+30°)</button>
+            <button class="btn-purple __PRO_ONLY__" onclick="runTurntableDemo()"><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> 转盘独立演示</button>
           </div>
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:14px;">
+        <div class="stack">
           <div class="card">
             <div class="card-head">
-              <h2>📊 双电机实时遥测</h2>
-              <button style="padding:4px 10px;font-size:11.5px;" onclick="pollStatus()">🔄 刷新状态</button>
+              <h2><svg class="icon" aria-hidden="true"><use href="#meter"/></svg> 双电机实时遥测</h2>
+              <button style="padding:4px 10px;font-size:11.5px;" onclick="pollStatus()">刷新状态</button>
             </div>
             <div class="tel-block">
-              <div class="tel-title"><span>💧 ID=1 蠕动泵 (润泽 42)</span><span id="p-flag" class="badge badge-off">未连接</span></div>
+              <div class="tel-title"><span><svg class="icon" aria-hidden="true"><use href="#drop"/></svg> ID=1 蠕动泵 (润泽 42)</span><span id="p-flag" class="badge badge-off">未连接</span></div>
               <div class="tel-grid">
                 <div class="kpi"><div class="kpi-label">母线电压</div><div id="p-v" class="kpi-val">--</div></div>
                 <div class="kpi"><div class="kpi-label">相电流</div><div id="p-ma" class="kpi-val">--</div></div>
@@ -290,7 +215,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               </div>
             </div>
             <div class="tel-block">
-              <div class="tel-title"><span>💿 ID=2 10孔转盘 (DLE42 10:1)</span><span id="d-flag" class="badge badge-off">未连接</span></div>
+              <div class="tel-title"><span><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> <span id="disk-tel-title">ID=2 12孔转盘 (DLE42 10:1)</span></span><span id="d-flag" class="badge badge-off">未连接</span></div>
               <div class="tel-grid">
                 <div class="kpi"><div class="kpi-label">母线电压</div><div id="d-v" class="kpi-val">--</div></div>
                 <div class="kpi"><div class="kpi-label">相电流</div><div id="d-ma" class="kpi-val">--</div></div>
@@ -301,33 +226,33 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           </div>
 
           <div class="card">
-            <div class="card-head"><h2>💧 蠕动泵控制 (ID=1)</h2></div>
+            <div class="card-head"><h2><svg class="icon" aria-hidden="true"><use href="#drop"/></svg> 蠕动泵控制 (ID=1)</h2></div>
             <div class="row">
               <span style="font-size:12.5px;color:var(--muted);">滴液体积 (mL):</span>
-              <input id="dash-vol" type="number" step="0.1" min="0" max="3" value="1.0" style="width:82px;" />
+              <input id="dash-vol" type="number" step="0.1" min="0" max="3" value="1.0" />
               <label class="chk"><input id="dash-sb" type="checkbox" checked />防挂滴回吸</label>
               <button class="btn-blue" onclick="doDispense()">定量滴液</button>
             </div>
             <div class="row">
-              <button class="btn-cyan" onclick="apiCall('/api/preflush', {volume_ml: 2.0})">排空预充 (2mL)</button>
+              <button onclick="apiCall('/api/preflush', {volume_ml: 2.0})">排空预充 (2mL)</button>
               <button onclick="apiCall('/api/pump_rev', {revs: 1})">正转 1 圈</button>
               <button onclick="apiCall('/api/pump_rev', {revs: -1})">反转 1 圈</button>
             </div>
             <div class="row __PRO_ONLY__">
-              <button class="btn-green" onclick="apiCall('/api/pump_jog', {speed: 720})">▶ 连续正转</button>
-              <button class="btn-amber" onclick="apiCall('/api/pump_jog', {speed: -720})">◀ 连续反转</button>
+              <button onclick="apiCall('/api/pump_jog', {speed: 720})">▶ 连续正转</button>
+              <button onclick="apiCall('/api/pump_jog', {speed: -720})">◀ 连续反转</button>
               <button class="btn-red" onclick="apiCall('/api/pump_stop')">⏹ 停泵</button>
             </div>
           </div>
 
           <div class="card">
             <div class="card-head">
-              <h2>⚡ 一键快捷批量分液</h2>
-              <span id="batch-stat" style="font-size:11.5px;color:var(--muted);font-family:Consolas;">就绪 (9 样品孔)</span>
+              <h2><svg class="icon" aria-hidden="true"><use href="#bolt"/></svg> 一键快捷批量分液</h2>
+              <span id="batch-stat" style="font-size:11.5px;color:var(--muted);font-family:Consolas;">就绪</span>
             </div>
             <div class="row">
               <label class="chk"><input id="quick-preflush" type="checkbox" checked />分液前在 #1 润洗孔预充</label>
-              <button class="btn-green" onclick="runBatchTasks()">▶ 按任务表自动分液 (9孔)</button>
+              <button id="btn-quick-batch" class="btn-blue" onclick="runBatchTasks()">▶ 按任务表自动分液 (11孔)</button>
             </div>
             <progress id="dash-prog" value="0" max="100"></progress>
           </div>
@@ -339,19 +264,19 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <section id="tab-batch" class="tab-pane hidden">
       <div class="card">
         <div class="card-head">
-          <h2>📋 批量分液任务表（2~10 号样品瓶，单瓶安全上限 3.0 mL）</h2>
+          <h2><svg class="icon" aria-hidden="true"><use href="#list"/></svg> <span id="batch-title" style="font-size:inherit;font-weight:700;color:var(--ink);">批量分液任务表（2~12 号样品瓶，单瓶安全上限 3.0 mL）</span></h2>
           <div class="row">
             <input id="csv-file-input" type="file" accept=".csv" class="hidden" onchange="importCsvFile(event)" />
             <button onclick="document.getElementById('csv-file-input').click()">📂 导入 CSV</button>
             <button onclick="saveTasks()">💾 保存到 task.csv</button>
-            <button onclick="fillGradient()">⚡ 等差填充 (0.5~2.5mL)</button>
-            <button class="btn-green" onclick="runBatchTasks()">▶ 启动批量分液</button>
+            <button onclick="fillGradient()"><svg class="icon" aria-hidden="true"><use href="#bolt"/></svg> 等差填充 (0.5~2.5mL)</button>
+            <button class="btn-blue" onclick="runBatchTasks()">▶ 启动批量分液</button>
           </div>
         </div>
-        <table>
+        <div class="table-wrap"><table>
           <thead><tr><th>孔位</th><th>角度 (°)</th><th>注液体积 (mL)</th><th>孔后等待 (s)</th><th>执行状态</th></tr></thead>
           <tbody id="batch-tbody"></tbody>
-        </table>
+        </table></div>
         <progress id="batch-prog" value="0" max="100"></progress>
       </div>
     </section>
@@ -359,15 +284,22 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <!-- TAB 3: TURNTABLE DEMO -->
     <section id="tab-demo" class="tab-pane hidden">
       <div class="card" style="max-width:640px;">
-        <div class="card-head"><h2>💿 10 孔转盘独立演示参数（不联动蠕动泵）</h2></div>
+        <div class="card-head"><h2><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> <span id="demo-title" style="font-size:inherit;font-weight:700;color:var(--ink);">12 孔转盘独立演示参数（不联动蠕动泵）</span></h2></div>
+        <div class="row">
+          <span style="width:200px;color:var(--muted);">转盘孔数规格:</span>
+          <select id="d-wells" onchange="setNumWells(this.value)" style="width:230px;">
+            <option value="10">10 孔 (36°/孔 · #2~#10样品)</option>
+            <option value="12" selected>12 孔 (30°/孔 · #2~#12样品)</option>
+          </select>
+        </div>
         <div class="row"><span style="width:200px;color:var(--muted);">初始化回零停顿 (s):</span><input id="d-init" type="number" step="0.5" value="2.0" style="width:110px;" /></div>
         <div class="row"><span style="width:200px;color:var(--muted);">1 号润洗孔停留 (s):</span><input id="d-rinse" type="number" step="0.5" value="5.0" style="width:110px;" /></div>
-        <div class="row"><span style="width:200px;color:var(--muted);">2~10 号孔每孔停留 (s):</span><input id="d-disp" type="number" step="0.5" value="4.0" style="width:110px;" /></div>
+        <div class="row"><span id="d-disp-lbl" style="width:200px;color:var(--muted);">2~12 号孔每孔停留 (s):</span><input id="d-disp" type="number" step="0.5" value="4.0" style="width:110px;" /></div>
         <div class="row"><span style="width:200px;color:var(--muted);">转盘转速 (°/s):</span><input id="d-speed" type="number" step="5" value="30" style="width:110px;" /></div>
         <div class="row"><span style="width:200px;color:var(--muted);">1 号孔角度微调 offset (°):</span><input id="d-offset" type="number" step="0.5" value="0" style="width:110px;" /></div>
         <div class="row" style="margin-top:6px;">
-          <button class="btn-purple" onclick="runTurntableDemo()">▶ 启动转盘独立演示</button>
-          <button class="btn-blue" onclick="saveDiskCfg()">💾 保存到 config.yaml</button>
+          <button class="btn-blue" onclick="runTurntableDemo()">▶ 启动转盘独立演示</button>
+          <button onclick="saveDiskCfg()">💾 保存到 config.yaml</button>
         </div>
       </div>
     </section>
@@ -376,24 +308,24 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <section id="tab-calib" class="tab-pane hidden">
       <div class="grid-2">
         <div class="card">
-          <div class="card-head"><h2>⚖ 蠕动泵称重标定 (ID=1)</h2></div>
+          <div class="card-head"><h2><svg class="icon" aria-hidden="true"><use href="#scale"/></svg> 蠕动泵称重标定 (ID=1)</h2></div>
           <p style="font-size:12.5px;color:var(--muted);line-height:1.6;">
-            将出液管对准电子天平上的空杯去皮，点击下方输出 1.0 mL，填入实测纯水质量即可自动计算并写回 <code>config.yaml</code>。
+            将出液管对准电子天平上的空杯去皮，点击下方输出 1.0 mL，填入实测质量即可自动计算并写回 <code>config.yaml</code>（每圈 3200 脉冲）。
           </p>
-          <div class="row"><button class="btn-blue" onclick="apiCall('/api/dispense', {volume_ml: 1.0, suck_back: false})">💧 标定出液 1.0 mL (关闭回吸)</button></div>
-          <div class="row"><span style="width:165px;color:var(--muted);">当前 revs_per_ml:</span><input id="cal-revs" type="number" step="0.1" value="5.0" style="width:105px;" /></div>
+          <div class="row"><button class="btn-blue" onclick="apiCall('/api/dispense', {volume_ml: 1.0, suck_back: false})"><svg class="icon" aria-hidden="true"><use href="#drop"/></svg> 标定出液 1.0 mL (关闭回吸)</button></div>
+          <div class="row"><span style="width:165px;color:var(--muted);">当前 revs_per_ml:</span><input id="cal-revs" type="number" step="0.1" value="19.2409" style="width:105px;" /></div>
           <div class="row">
             <span style="width:165px;color:var(--muted);">天平实测质量 m (g):</span>
-            <input id="cal-mass" type="number" step="0.01" placeholder="如 0.85" style="width:105px;" />
-            <button class="btn-green" onclick="applyCalibration()">计算并保存</button>
+            <input id="cal-mass" type="number" step="0.0001" placeholder="如 1.0000" style="width:105px;" />
+            <button onclick="applyCalibration()">计算并保存</button>
           </div>
         </div>
 
         <div class="card">
-          <div class="card-head"><h2>🔧 电机维护 & 修改 Modbus ID</h2></div>
+          <div class="card-head"><h2><svg class="icon" aria-hidden="true"><use href="#wrench"/></svg> 电机维护 & 修改 Modbus ID</h2></div>
           <div class="row">
-            <button onclick="apiCall('/api/release_stall')">🔓 解除双电机堵转</button>
-            <button class="btn-amber" onclick="apiCall('/api/zero')">🎯 双轴软清零</button>
+            <button onclick="apiCall('/api/release_stall')">解除双电机堵转</button>
+            <button onclick="apiCall('/api/zero')">双轴软清零</button>
           </div>
           <div class="notice">
             修改电机 Modbus 站号时，请确保总线上<strong>只连接这一台电机</strong>；写入完成后断电重启电机即可生效。
@@ -411,7 +343,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <section id="tab-sim3d" class="tab-pane hidden">
       <div class="row" style="margin-bottom:8px;justify-content:space-between;">
         <span style="font-size:12.5px;color:var(--muted);">内嵌 Three.js 3D 运行仿真与 2D 接线原理图</span>
-        <a href="./sim3d.html" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;font-size:12.5px;text-decoration:none;font-weight:600;">🔗 新窗口全屏打开 3D 仿真</a>
+        <a href="./sim3d.html" target="_blank" rel="noopener noreferrer" style="color:var(--blue);font-size:12.5px;text-decoration:none;font-weight:600;">🔗 新窗口全屏打开 3D 仿真</a>
       </div>
       <iframe id="sim-iframe" class="sim-frame" data-src="./sim3d.html" title="3D 运行仿真"></iframe>
     </section>
@@ -420,7 +352,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <section id="tab-log" class="tab-pane hidden">
       <div class="card">
         <div class="card-head">
-          <h2>📡 原始 Modbus-RTU 通信与事件日志</h2>
+          <h2><svg class="icon" aria-hidden="true"><use href="#log"/></svg> 原始 Modbus-RTU 通信与事件日志</h2>
           <div class="row">
             <button onclick="apiCall('/api/clear_logs')">清空日志</button>
             <button class="btn-blue" onclick="exportLogs()">💾 导出 .txt</button>
@@ -432,16 +364,25 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   </main>
 
   <footer id="mini-log">
-    <span id="last-log">[就绪] 请选择 COM 串口后点击「🔌 连接总线」（无硬件可勾选「模拟演示」体验）。</span>
-    <span style="color:#64748b;">Desktop EXE · Win32 RS485 Modbus-RTU · __EDITION_LABEL__</span>
+    <span id="last-log">[就绪] 请选择 COM 串口后点击「连接总线」（无硬件可勾选「模拟演示」体验）。</span>
+    <span>Desktop EXE · Win32 RS485 Modbus-RTU · __EDITION_LABEL__</span>
   </footer>
 
   <script>
+    const themeSelect = document.getElementById('theme-select');
+    themeSelect.value = localStorage.getItem('sushi_exe_theme') === 'night' ? 'night' : 'day';
+    document.documentElement.dataset.theme = themeSelect.value;
+    themeSelect.addEventListener('change', () => {
+      document.documentElement.dataset.theme = themeSelect.value;
+      localStorage.setItem('sushi_exe_theme', themeSelect.value);
+    });
+
     const $ = (id) => document.getElementById(id);
-    let connected = false, simulate = false, currentWell = 1, dialBuilt = false, visualDeg = 0;
-    let vialFills = [0.60, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let connected = false, simulate = false, currentWell = 1, numWells = 12, dialBuilt = false, visualDeg = 0;
+    let vialFills = [0.60, ...Array(11).fill(0)];
     let tasks = [];
     let taskStatuses = [];
+    const stepDeg = () => 360 / numWells;
 
     async function apiCall(path, body = null) {
       try {
@@ -470,59 +411,84 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       }
     }
 
+    function syncWellLabels() {
+      const sd = stepDeg();
+      if ($('d-wells')) $('d-wells').value = String(numWells);
+      if ($('nw-10')) $('nw-10').classList.toggle('active', numWells === 10);
+      if ($('nw-12')) $('nw-12').classList.toggle('active', numWells === 12);
+      if ($('disk-title')) $('disk-title').textContent = `${numWells} 孔转盘交互视图`;
+      if ($('disk-tel-title')) $('disk-tel-title').textContent = `ID=2 ${numWells}孔转盘 (DLE42 10:1)`;
+      if ($('btn-next-well')) $('btn-next-well').textContent = `下一孔 (+${sd}°)`;
+      if ($('btn-quick-batch')) $('btn-quick-batch').textContent = `▶ 按任务表自动分液 (${numWells - 1}孔)`;
+      if ($('batch-title')) $('batch-title').textContent = `批量分液任务表（2~${numWells} 号样品瓶，单瓶安全上限 3.0 mL）`;
+      if ($('demo-title')) $('demo-title').textContent = `${numWells} 孔转盘独立演示参数（不联动蠕动泵）`;
+      if ($('d-disp-lbl')) $('d-disp-lbl').textContent = `2~${numWells} 号孔每孔停留 (s):`;
+    }
+
+    async function setNumWells(val) {
+      const n = Number(val) === 12 ? 12 : 10;
+      const r = await apiCall('/api/set_num_wells', { num_wells: n });
+      if (r && r.ok) {
+        numWells = n;
+        if (currentWell > n) currentWell = 1;
+        dialBuilt = false;
+        tasks = r.tasks;
+        taskStatuses = tasks.map(() => '待命');
+        syncWellLabels();
+        renderDiskSvg();
+        renderBatchTable();
+      }
+    }
+
     function buildDiskSvgOnce() {
       const svg = $('disk-svg');
+      const sd = stepDeg();
       const R = 138, orbit = 96;
       let ticks = '';
-      for (let i = 0; i < 10; i++) {
-        const ta = -Math.PI / 2 + (i * Math.PI * 2) / 10;
+      for (let i = 0; i < numWells; i++) {
+        const ta = -Math.PI / 2 + (i * Math.PI * 2) / numWells;
         const x1 = Math.cos(ta) * (R + 4), y1 = Math.sin(ta) * (R + 4);
         const x2 = Math.cos(ta) * (R + 11), y2 = Math.sin(ta) * (R + 11);
         ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="rgba(148,163,184,0.45)" stroke-width="1.5"/>`;
       }
       let wells = '';
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < numWells; i++) {
         const w = i + 1;
-        const a = -Math.PI / 2 + (i * Math.PI * 2) / 10;
+        const a = -Math.PI / 2 + (i * Math.PI * 2) / numWells;
         const x = Math.cos(a) * orbit, y = Math.sin(a) * orbit;
-        const r = w === 1 ? 24 : 20;
+        const r = w === 1 ? (numWells === 12 ? 21 : 24) : (numWells === 12 ? 17.5 : 20);
         wells += `
           <g class="well-node" onclick="moveWell(${w})">
-            <title>孔位 #${w} (${((w - 1) * 36).toFixed(0)}°) · 点击直接旋转定位</title>
+            <title>孔位 #${w} (${((w - 1) * sd).toFixed(0)}°) · 点击直接旋转定位</title>
             <circle id="wr-${w}" class="w-ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${w === 1 ? '#78350f' : '#090e1a'}" stroke="${w === 1 ? '#f59e0b' : '#475569'}" stroke-width="1.6"/>
             <circle id="wl-${w}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="0" fill="${w === 1 ? 'rgba(245,158,11,0.65)' : 'rgba(56,189,248,0.68)'}"/>
             <g id="wt-${w}" class="w-lbl" style="transform-origin:${x.toFixed(1)}px ${y.toFixed(1)}px">
-              <text x="${x.toFixed(1)}" y="${(y + (w === 1 ? -2 : 4)).toFixed(1)}" text-anchor="middle" fill="#f8fafc" font-size="${w === 1 ? 10.5 : 12}" font-weight="700">${w}</text>
-              ${w === 1 ? `<text x="${x.toFixed(1)}" y="${(y + 10).toFixed(1)}" text-anchor="middle" fill="#fde68a" font-size="8.5" font-weight="600">润洗</text>` : ''}
+              <text x="${x.toFixed(1)}" y="${(y + (w === 1 ? -2 : 4)).toFixed(1)}" text-anchor="middle" font-size="${w === 1 ? 10 : 11.5}" font-weight="700">${w}</text>
+              ${w === 1 ? `<text x="${x.toFixed(1)}" y="${(y + 9.5).toFixed(1)}" text-anchor="middle" font-size="8" font-weight="600">润洗</text>` : ''}
             </g>
           </g>
         `;
       }
       svg.innerHTML = `
-        <defs>
-          <radialGradient id="diskGrad" cx="45%" cy="35%" r="65%">
-            <stop offset="0%" stop-color="#334155"/>
-            <stop offset="100%" stop-color="#111827"/>
-          </radialGradient>
-        </defs>
         ${ticks}
-        <polygon points="-10,-158 10,-158 0,-142" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1"/>
-        <text x="0" y="-170" text-anchor="middle" fill="#7dd3fc" font-size="11.5" font-weight="700">▼ 滴液嘴 (0° 基准)</text>
+        <polygon points="-10,-158 10,-158 0,-142"/>
+        <text x="0" y="-170" text-anchor="middle" font-size="11.5" font-weight="700">▼ 滴液嘴 (0° 基准)</text>
         <g id="web-dial-rotor">
-          <circle cx="0" cy="0" r="${R}" fill="url(#diskGrad)" stroke="#64748b" stroke-width="2.5"/>
-          <circle cx="0" cy="0" r="${orbit}" fill="none" stroke="rgba(148,163,184,0.16)" stroke-dasharray="4 4"/>
+          <circle cx="0" cy="0" r="${R}" stroke-width="2.5"/>
+          <circle cx="0" cy="0" r="${orbit}" fill="none" stroke="rgba(148,163,184,0.2)" stroke-dasharray="4 4"/>
           ${wells}
         </g>
-        <circle cx="0" cy="0" r="28" fill="#0b1120" stroke="#475569" stroke-width="2"/>
-        <text id="web-c-well" x="0" y="-2" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700" font-family="Consolas">#01</text>
-        <text id="web-c-deg" x="0" y="13" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="Consolas">0°</text>
+        <circle cx="0" cy="0" r="28" stroke-width="2"/>
+        <text id="web-c-well" x="0" y="-2" text-anchor="middle" font-size="14" font-weight="700" font-family="Consolas">#01</text>
+        <text id="web-c-deg" x="0" y="13" text-anchor="middle" font-size="9.5" font-family="Consolas">0°</text>
       `;
       dialBuilt = true;
     }
 
     function renderDiskSvg() {
       if (!dialBuilt) buildDiskSvgOnce();
-      const targetDeg = (currentWell - 1) * 36;
+      const sd = stepDeg();
+      const targetDeg = (currentWell - 1) * sd;
       const curMod = ((visualDeg % 360) + 360) % 360;
       let diff = targetDeg - curMod;
       if (diff > 180) diff -= 360;
@@ -534,8 +500,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       $('web-c-well').textContent = `#${String(currentWell).padStart(2, '0')}`;
       $('web-c-deg').textContent = `${targetDeg.toFixed(0)}°`;
 
-      for (let i = 0; i < 10; i++) {
-        const w = i + 1, r = w === 1 ? 24 : 20, isAct = w === currentWell;
+      for (let i = 0; i < numWells; i++) {
+        const w = i + 1, r = w === 1 ? (numWells === 12 ? 21 : 24) : (numWells === 12 ? 17.5 : 20), isAct = w === currentWell;
         const fillPct = Math.min(1, Math.max(0, vialFills[i] || 0));
         const ring = $(`wr-${w}`), liq = $(`wl-${w}`), lbl = $(`wt-${w}`);
         if (ring) {
@@ -552,13 +518,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     function renderBatchTable() {
       const tbody = $('batch-tbody');
       if (!tbody) return;
+      const sd = stepDeg();
       tbody.innerHTML = tasks.map((t, i) => {
         const st = taskStatuses[i] || '待命';
-        const col = st.includes('✓') ? '#4ade80' : (st.includes('注液') ? '#38bdf8' : (st.includes('中止') ? '#f87171' : '#94a3b8'));
+        const col = st.includes('✓') ? '#16a34a' : (st.includes('注液') ? '#2563eb' : (st.includes('中止') ? '#dc2626' : '#64748b'));
         return `
           <tr>
             <td><strong>#${String(t.well).padStart(2, '0')} 样品瓶</strong></td>
-            <td style="font-family:Consolas;color:var(--muted);">${((t.well - 1) * 36).toFixed(1)}°</td>
+            <td style="font-family:Consolas;color:var(--muted);">${((t.well - 1) * sd).toFixed(1)}°</td>
             <td><input type="number" step="0.1" min="0" max="3" value="${t.volume_ml}" style="width:92px;" onchange="tasks[${i}].volume_ml=Number(this.value)||0"/></td>
             <td><input type="number" step="0.1" min="0" value="${t.wait_sec}" style="width:82px;" onchange="tasks[${i}].wait_sec=Number(this.value)||0"/></td>
             <td id="tsk-st-${i}" style="font-weight:600;color:${col};">${st}</td>
@@ -572,7 +539,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         if (!el) continue;
         const st = taskStatuses[i] || '待命';
         el.textContent = st;
-        el.style.color = st.includes('✓') ? '#4ade80' : (st.includes('注液') ? '#38bdf8' : (st.includes('中止') ? '#f87171' : '#94a3b8'));
+        el.style.color = st.includes('✓') ? '#16a34a' : (st.includes('注液') ? '#2563eb' : (st.includes('中止') ? '#dc2626' : '#64748b'));
       }
     }
 
@@ -587,11 +554,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       $('d-speed').value = data.cfg.turntable.speed;
       $('d-offset').value = data.cfg.turntable.offset;
       $('cal-revs').value = data.cfg.pump.revs_per_ml;
-      if (!tasks.length) {
+      const n = Number(data.cfg.turntable.num_wells) === 10 ? 10 : 12;
+      if (n !== numWells) { numWells = n; dialBuilt = false; }
+      syncWellLabels();
+      if (!tasks.length || tasks.length !== numWells - 1) {
         tasks = data.tasks;
         taskStatuses = tasks.map(() => '待命');
         renderBatchTable();
       }
+      renderDiskSvg();
     }
 
     async function toggleConnect() {
@@ -625,6 +596,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     async function runTurntableDemo() {
       if (!connected && $('chk-sim').checked) await toggleConnect();
       await apiCall('/api/demo_turntable', {
+        num_wells: numWells,
         init_hold: Number($('d-init').value),
         rinse_wait: Number($('d-rinse').value),
         dispense_wait: Number($('d-disp').value),
@@ -633,11 +605,19 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       });
     }
     async function saveDiskCfg() {
-      const r = await apiCall('/api/save_disk_cfg', { speed: Number($('d-speed').value), offset: Number($('d-offset').value) });
+      const r = await apiCall('/api/save_disk_cfg', {
+        num_wells: numWells,
+        speed: Number($('d-speed').value),
+        offset: Number($('d-offset').value),
+      });
       if (r && r.ok) alert('转盘参数已保存到 config.yaml');
     }
     function fillGradient() {
-      tasks.forEach((t, i) => { t.volume_ml = Number((0.5 + i * 0.25).toFixed(2)); t.wait_sec = 0.5; });
+      const cnt = tasks.length;
+      tasks.forEach((t, i) => {
+        t.volume_ml = Number((0.5 + (cnt > 1 ? (i * 2.0) / (cnt - 1) : 0)).toFixed(2));
+        t.wait_sec = 0.5;
+      });
       taskStatuses = tasks.map(() => '待命');
       renderBatchTable();
     }
@@ -703,18 +683,23 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         const s = await res.json();
         if (!s.ok) return;
         connected = s.connected; simulate = s.simulate; currentWell = s.current_well; vialFills = s.vial_fills;
+        if (s.num_wells && s.num_wells !== numWells) {
+          numWells = s.num_wells;
+          dialBuilt = false;
+          syncWellLabels();
+        }
         const b = $('conn-badge');
         b.className = 'conn-pill' + (connected ? (simulate ? ' sim' : ' live') : '');
         b.innerHTML = `<i class="conn-dot"></i><span>${connected ? (simulate ? '模拟演示中' : '串口已连 · ' + s.port) : '未连接'}</span>`;
         const btn = $('btn-connect');
-        btn.textContent = connected ? '断开连接' : '🔌 连接总线';
-        btn.className = connected ? 'btn-green' : 'btn-blue';
+        btn.innerHTML = connected ? '断开连接' : '<svg class="icon" aria-hidden="true"><use href="#plug"/></svg> 连接总线';
+        btn.className = connected ? '' : 'btn-blue';
 
         updateMotorCard('p', s.pump_tel);
         updateMotorCard('d', s.disk_tel);
 
         $('dash-prog').value = $('batch-prog').value = s.progress_pct || 0;
-        $('batch-stat').textContent = s.batch_label || '就绪 (9 样品孔)';
+        $('batch-stat').textContent = s.batch_label || `就绪 (${numWells - 1} 样品孔)`;
         if (Array.isArray(s.task_statuses) && s.task_statuses.length) {
           taskStatuses = s.task_statuses;
           updateTaskStatusesOnly();
@@ -732,6 +717,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       } catch (_) {}
     }
 
+    syncWellLabels();
     renderDiskSvg();
     refreshPorts();
     setInterval(pollStatus, 900);
@@ -770,7 +756,19 @@ def _load_sim3d_bytes() -> bytes:
     for p in cands:
         if p.exists():
             return p.read_bytes()
-    return b"<html><body style='background:#060b16;color:#94a3b8;font-family:sans-serif;padding:40px;'>sim3d.html not found</body></html>"
+    return b"<html><body style='background:#f3f5f8;color:#516074;font-family:sans-serif;padding:40px;'>sim3d.html not found</body></html>"
+
+
+def _make_default_tasks(num_wells: int):
+    cnt = max(1, num_wells - 1)
+    return [
+        {
+            "well": i + 2,
+            "volume_ml": round(0.5 + (i * 2.0 / (cnt - 1) if cnt > 1 else 0.0), 2),
+            "wait_sec": 0.5,
+        }
+        for i in range(cnt)
+    ]
 
 
 def launch_desktop_app(edition: str = "lite") -> None:
@@ -788,16 +786,6 @@ def launch_desktop_app(edition: str = "lite") -> None:
     logs = []
     heartbeat = {"seen": False, "last": time.monotonic()}
     closed_evt = threading.Event()
-    state = {
-        "simulate": False,
-        "vial_fills": [0.60] + [0.0] * 9,
-        "progress_pct": 0,
-        "batch_label": "就绪 (9 样品孔)",
-        "task_statuses": ["待命"] * 9,
-        "busy": False,
-        "pump_tel": None,
-        "disk_tel": None,
-    }
 
     def add_log(msg: str) -> None:
         logs.append(msg)
@@ -805,10 +793,25 @@ def launch_desktop_app(edition: str = "lite") -> None:
             del logs[:60]
 
     ctrl = SushiAppController(on_log=add_log)
+    init_wells = int(ctrl.cfg["turntable"].get("num_wells", 12))
+    init_wells = 10 if init_wells == 10 else 12
+    ctrl.cfg["turntable"]["num_wells"] = init_wells
+    ctrl.cfg["turntable"]["delta_theta"] = round(360.0 / init_wells, 4)
+
+    state = {
+        "simulate": False,
+        "vial_fills": [0.60] + [0.0] * (init_wells - 1),
+        "progress_pct": 0,
+        "batch_label": f"就绪 ({init_wells - 1} 样品孔)",
+        "task_statuses": ["待命"] * (init_wells - 1),
+        "busy": False,
+        "pump_tel": None,
+        "disk_tel": None,
+    }
 
     def run_bg(fn):
         if not ctrl.connected:
-            return {"ok": False, "error": "请先点击右上角「🔌 连接总线」（无硬件可勾选「模拟演示」体验）。"}
+            return {"ok": False, "error": "请先点击右上角「连接总线」（无硬件可勾选「模拟演示」体验）。"}
         if state["busy"]:
             return {"ok": False, "error": "当前任务正在执行中，请稍候或点击紧急急停。"}
         state["busy"] = True
@@ -882,7 +885,11 @@ def launch_desktop_app(edition: str = "lite") -> None:
                 cur = ctrl.cfg["bus"]["port"]
                 if cur not in ports:
                     ports.insert(0, cur)
-                self._json({"ok": True, "ports": ports, "cfg": ctrl.cfg, "tasks": ctrl.load_tasks()})
+                nw = int(ctrl.cfg["turntable"]["num_wells"])
+                loaded = ctrl.load_tasks()
+                if len(loaded) != nw - 1:
+                    loaded = _make_default_tasks(nw)
+                self._json({"ok": True, "ports": ports, "cfg": ctrl.cfg, "tasks": loaded})
             elif path == "/api/state":
                 refresh_tel()
                 self._json({
@@ -890,6 +897,7 @@ def launch_desktop_app(edition: str = "lite") -> None:
                     "connected": ctrl.connected,
                     "simulate": state["simulate"],
                     "port": ctrl.cfg["bus"]["port"],
+                    "num_wells": int(ctrl.cfg["turntable"]["num_wells"]),
                     "current_well": ctrl.current_well,
                     "vial_fills": state["vial_fills"],
                     "progress_pct": state["progress_pct"],
@@ -908,7 +916,18 @@ def launch_desktop_app(edition: str = "lite") -> None:
             path = urlparse(self.path).path
             b = self._body()
             try:
-                if path == "/api/connect":
+                if path == "/api/set_num_wells":
+                    nw = 10 if int(b.get("num_wells", 12)) == 10 else 12
+                    ctrl.cfg["turntable"]["num_wells"] = nw
+                    ctrl.cfg["turntable"]["delta_theta"] = round(360.0 / nw, 4)
+                    if ctrl.current_well > nw:
+                        ctrl.current_well = 1
+                    state["vial_fills"] = [0.60] + [0.0] * (nw - 1)
+                    state["task_statuses"] = ["待命"] * (nw - 1)
+                    state["batch_label"] = f"就绪 ({nw - 1} 样品孔)"
+                    ctrl.log(f"已切换转盘规格为 {nw} 孔 ({360 // nw}°/孔)。")
+                    self._json({"ok": True, "num_wells": nw, "tasks": _make_default_tasks(nw)})
+                elif path == "/api/connect":
                     state["simulate"] = bool(b.get("simulate", False))
                     ctrl.connect(
                         port=b.get("port", "COM10"),
@@ -946,7 +965,8 @@ def launch_desktop_app(edition: str = "lite") -> None:
                     def _do():
                         ctrl.dispense(v, suck_back=sb, wait_drip=True)
                         idx = ctrl.current_well - 1
-                        state["vial_fills"][idx] = min(1.0, state["vial_fills"][idx] + v / 3.0)
+                        if 0 <= idx < len(state["vial_fills"]):
+                            state["vial_fills"][idx] = min(1.0, state["vial_fills"][idx] + v / 3.0)
                     self._json(run_bg(_do))
                 elif path == "/api/pump_rev":
                     revs = float(b.get("revs", 1))
@@ -964,24 +984,32 @@ def launch_desktop_app(edition: str = "lite") -> None:
                         ctrl.pump.force_stop()
                     self._json({"ok": True})
                 elif path == "/api/demo_turntable":
+                    nw = 10 if int(b.get("num_wells", ctrl.cfg["turntable"]["num_wells"])) == 10 else 12
+                    ctrl.cfg["turntable"]["num_wells"] = nw
+                    ctrl.cfg["turntable"]["delta_theta"] = round(360.0 / nw, 4)
                     t_init, t_rinse, t_disp = float(b.get("init_hold", 2.0)), float(b.get("rinse_wait", 5.0)), float(b.get("dispense_wait", 4.0))
                     ctrl.cfg["turntable"]["speed"] = float(b.get("speed", ctrl.cfg["turntable"]["speed"]))
                     ctrl.cfg["turntable"]["offset"] = float(b.get("offset", ctrl.cfg["turntable"]["offset"]))
                     def _demo():
                         ctrl.set_zero()
-                        state["batch_label"] = "独立演示: #01 润洗孔"
-                        ctrl.log(f"[独立演示] 回零停顿 {t_init}s -> #01 润洗孔停留 {t_rinse}s...")
+                        state["batch_label"] = f"独立演示 ({nw}孔): #01 润洗孔"
+                        ctrl.log(f"[独立演示 · {nw}孔] 回零停顿 {t_init}s -> #01 润洗孔停留 {t_rinse}s...")
                         ctrl._sleep(t_init + t_rinse)
-                        for idx, w in enumerate(range(2, 11), 1):
+                        total = nw - 1
+                        for idx, w in enumerate(range(2, nw + 1), 1):
                             ctrl.move_to_well(w, settle=True)
-                            state["progress_pct"] = int(idx / 9 * 100)
-                            state["batch_label"] = f"独立演示: #{w:02d} ({idx}/9)"
+                            state["progress_pct"] = int(idx / total * 100)
+                            state["batch_label"] = f"独立演示: #{w:02d} ({idx}/{total})"
                             ctrl.log(f"[独立演示] #{w:02d} 孔停留 {t_disp}s...")
                             ctrl._sleep(t_disp)
                         ctrl.move_to_well(1, settle=False)
-                        state["batch_label"] = "独立演示完成"
+                        state["batch_label"] = f"{nw}孔独立演示完成"
                     self._json(run_bg(_demo))
                 elif path == "/api/save_disk_cfg":
+                    if "num_wells" in b:
+                        nw = 10 if int(b["num_wells"]) == 10 else 12
+                        ctrl.cfg["turntable"]["num_wells"] = nw
+                        ctrl.cfg["turntable"]["delta_theta"] = round(360.0 / nw, 4)
                     ctrl.cfg["turntable"]["speed"] = float(b["speed"])
                     ctrl.cfg["turntable"]["offset"] = float(b["offset"])
                     ctrl.save_config()
@@ -990,7 +1018,7 @@ def launch_desktop_app(edition: str = "lite") -> None:
                     ctrl.save_tasks(b["tasks"])
                     self._json({"ok": True})
                 elif path == "/api/run_batch":
-                    rows = b.get("tasks") or ctrl.load_tasks()
+                    rows = b.get("tasks") or _make_default_tasks(int(ctrl.cfg["turntable"]["num_wells"]))
                     pf = bool(b.get("preflush", True))
                     for r in rows:
                         ctrl.validate_volume(r["volume_ml"])
@@ -1007,14 +1035,16 @@ def launch_desktop_app(edition: str = "lite") -> None:
                             state["batch_label"] = f"注液 #{r['well']:02d} ({idx + 1}/{len(rows)})"
                             ctrl.move_to_well(r["well"])
                             ctrl.dispense(r["volume_ml"])
-                            state["vial_fills"][r["well"] - 1] = min(1.0, float(r["volume_ml"]) / 3.0)
+                            widx = int(r["well"]) - 1
+                            if 0 <= widx < len(state["vial_fills"]):
+                                state["vial_fills"][widx] = min(1.0, float(r["volume_ml"]) / 3.0)
                             if float(r.get("wait_sec", 0)) > 0:
                                 ctrl._sleep(float(r["wait_sec"]))
                             state["task_statuses"][idx] = "✓ 完成"
                             state["progress_pct"] = int((idx + 1) / len(rows) * 100)
                         ctrl.move_to_well(1, settle=False)
                         state["batch_label"] = "批量分液已完成"
-                        ctrl.log("全部批量分液完成！")
+                        ctrl.log(f"全部 {len(rows)} 孔批量分液完成！")
                     self._json(run_bg(_batch))
                 elif path == "/api/calibrate":
                     m = float(b["mass_g"])

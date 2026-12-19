@@ -37,13 +37,13 @@ def default_config() -> Dict:
         "bus": {"port": "COM10", "baudrate": 115200, "timeout": 0.25},
         "pump": {
             "slave": 1, "mode": 2, "lead": 360.0, "subdivision": 16, "step_angle": 1.8,
-            "pos_dir": "CCW", "revs_per_ml": 5.0, "speed": 720.0, "preflush_speed": 1080.0,
+            "pos_dir": "CCW", "revs_per_ml": 19.2409, "speed": 720.0, "preflush_speed": 1080.0,
             "acc": 30, "preflush_ml": 2.0, "suck_back_ml": 0.1, "drip_wait_sec": 1.0, "max_vial_ml": 3.0,
         },
         "turntable": {
             "slave": 2, "mode": 2, "lead": 36.0, "subdivision": 16, "step_angle": 1.8,
-            "pos_dir": "CCW", "num_wells": 10, "rinse_well": 1, "offset": 0.0,
-            "delta_theta": 36.0, "speed": 30.0, "acc": 20, "settle_wait_sec": 0.5,
+            "pos_dir": "CCW", "num_wells": 12, "rinse_well": 1, "offset": 0.0,
+            "delta_theta": 30.0, "speed": 30.0, "acc": 20, "settle_wait_sec": 0.5,
         },
     }
 

@@ -14,7 +14,7 @@ pump:
   subdivision: 16      # 16 细分 (3200 脉冲/圈)
   step_angle: 1.8
   pos_dir: CCW         # 正转方向 (若出液方向反了改为 CW)
-  revs_per_ml: 5.0     # 标定系数: 每 mL 电机圈数 (上机请称重标定)
+  revs_per_ml: 19.2409 # 标定系数: 每 mL 电机圈数 (2026-12-19 实测标定)
   speed: 720.0         # 滴液转速 (°/s, 720°/s = 120 RPM)
   preflush_speed: 1080.0
   acc: 30
@@ -23,7 +23,7 @@ pump:
   drip_wait_sec: 1.0   # 滴液后静置时间 (s)
   max_vial_ml: 3.0     # 3mL 试剂瓶安全上限
 
-# ID=2: 10孔转盘 (DLE42 10:1 减速机, 电机 1 圈 = 转盘 36° = 1 孔)
+# ID=2: 12孔转盘 (DLE42 10:1 减速机, 电机 1 圈 = 转盘 36°, 12 孔每孔 30°)
 turntable:
   slave: 2
   mode: 2
@@ -31,10 +31,10 @@ turntable:
   subdivision: 16
   step_angle: 1.8
   pos_dir: CCW
-  num_wells: 10        # 总孔位数 (1~10)
-  rinse_well: 1        # 1 号孔为润洗液存放瓶，2~10 号为样品瓶
+  num_wells: 12        # 总孔位数 (默认 12 孔，可在控制台切换 10/12 孔)
+  rinse_well: 1        # 1 号孔为润洗液存放瓶，2~12 号为样品瓶
   offset: 0.0          # 1 号孔角度微调 (°)
-  delta_theta: 36.0    # 相邻孔夹角 (360° / 10)
+  delta_theta: 30.0    # 相邻孔夹角 (360° / 12)
   speed: 30.0          # 转盘转速 (°/s, 平稳防洒)
   acc: 20
   settle_wait_sec: 0.5 # 到位稳定时间 (s)
