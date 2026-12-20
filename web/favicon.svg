@@ -1,39 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#1e4b7a"/>
-      <stop offset="100%" stop-color="#2e75b6"/>
-    </linearGradient>
-    <linearGradient id="drop" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#7dd3fc"/>
-      <stop offset="100%" stop-color="#38bdf8"/>
+      <stop offset="0%" stop-color="#1d4ed8"/>
+      <stop offset="100%" stop-color="#0284c7"/>
     </linearGradient>
   </defs>
-  <!-- Rounded square badge -->
-  <rect x="12" y="12" width="232" height="232" rx="54" fill="url(#bg)"/>
-  <rect x="16" y="16" width="224" height="224" rx="50" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="4"/>
+  <!-- Crisp rounded square badge -->
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
 
-  <!-- Top dispensing droplet nozzle -->
-  <path d="M128 30 C128 30 112 52 112 62 a16 16 0 0 0 32 0 C144 52 128 30 128 30 Z" fill="url(#drop)"/>
+  <!-- Bold white rotary turntable ring (crisp even at 24px) -->
+  <circle cx="128" cy="146" r="68" fill="none" stroke="#ffffff" stroke-width="22"/>
 
-  <!-- 12-well turntable outer ring -->
-  <circle cx="128" cy="144" r="76" fill="rgba(255,255,255,0.12)" stroke="#e4edf8" stroke-width="7"/>
-  <circle cx="128" cy="144" r="22" fill="#e4edf8"/>
-  <circle cx="128" cy="144" r="9" fill="#1e4b7a"/>
+  <!-- 3 bold cardinal sample well dots (3, 6, 9 o'clock) -->
+  <circle cx="196" cy="146" r="14" fill="#1d4ed8"/>
+  <circle cx="128" cy="214" r="14" fill="#1d4ed8"/>
+  <circle cx="60"  cy="146" r="14" fill="#1d4ed8"/>
 
-  <!-- 12 wells around radius 52 -->
-  <!-- #1 Rinse well (12 o'clock, amber highlight) -->
-  <circle cx="128" cy="92" r="11" fill="#f59e0b" stroke="#fef3c7" stroke-width="3"/>
-  <!-- #2..#12 sample wells -->
-  <circle cx="154" cy="99" r="8" fill="#ffffff"/>
-  <circle cx="173" cy="118" r="8" fill="#ffffff"/>
-  <circle cx="180" cy="144" r="8" fill="#ffffff"/>
-  <circle cx="173" cy="170" r="8" fill="#ffffff"/>
-  <circle cx="154" cy="189" r="8" fill="#ffffff"/>
-  <circle cx="128" cy="196" r="8" fill="#ffffff"/>
-  <circle cx="102" cy="189" r="8" fill="#ffffff"/>
-  <circle cx="83" cy="170" r="8" fill="#ffffff"/>
-  <circle cx="76" cy="144" r="8" fill="#ffffff"/>
-  <circle cx="83" cy="118" r="8" fill="#ffffff"/>
-  <circle cx="102" cy="99" r="8" fill="#ffffff"/>
+  <!-- Bold center hub -->
+  <circle cx="128" cy="146" r="24" fill="#ffffff"/>
+
+  <!-- Top #1 Rinse target (amber) + bold cyan droplet above -->
+  <circle cx="128" cy="78" r="20" fill="#f59e0b" stroke="#ffffff" stroke-width="6"/>
+  <path d="M128 22 C128 22 108 46 108 58 a20 20 0 0 0 40 0 C148 46 128 22 128 22 Z" fill="#7dd3fc"/>
 </svg>

@@ -27,6 +27,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>__TITLE__</title>
+  <link rel="icon" type="image/png" sizes="256x256" href="/favicon.png" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="icon" type="image/x-icon" href="/favicon.ico" />
   <style>
@@ -792,6 +793,7 @@ def launch_desktop_app(edition: str = "lite") -> None:
         .encode("utf-8")
     )
     sim3d_bytes = _load_sim3d_bytes()
+    favicon_png_bytes = _load_asset_bytes("favicon.png")
     favicon_svg_bytes = _load_asset_bytes("favicon.svg")
     favicon_ico_bytes = _load_asset_bytes("app_icon.ico") or _load_asset_bytes("favicon.ico")
 
@@ -892,6 +894,12 @@ def launch_desktop_app(edition: str = "lite") -> None:
                 self.send_header("Content-Length", str(len(sim3d_bytes)))
                 self.end_headers()
                 self.wfile.write(sim3d_bytes)
+            elif path == "/favicon.png" and favicon_png_bytes:
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(favicon_png_bytes)))
+                self.end_headers()
+                self.wfile.write(favicon_png_bytes)
             elif path == "/favicon.svg" and favicon_svg_bytes:
                 self.send_response(200)
                 self.send_header("Content-Type", "image/svg+xml")
