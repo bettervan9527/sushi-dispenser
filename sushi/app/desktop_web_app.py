@@ -27,6 +27,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>__TITLE__</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
   <style>
     :root {color-scheme:light; --bg:#f3f5f8; --card:#ffffff; --line:#d3dae4; --ink:#202b3b; --muted:#516074; --blue:#255988;
       --brand: #e4edf8;
@@ -743,20 +745,28 @@ def _find_edge_or_chrome() -> str:
     return shutil.which("msedge") or shutil.which("chrome") or ""
 
 
-def _load_sim3d_bytes() -> bytes:
-    """Locate bundled or workspace sim3d.html for the embedded 3D tab."""
+def _load_asset_bytes(filename: str, fallback: bytes = b"") -> bytes:
     cands = []
     if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
-        cands.append(Path(sys._MEIPASS) / "sim3d.html")
+        cands.append(Path(sys._MEIPASS) / filename)
     here = Path(__file__).resolve().parent
     cands += [
-        here.parent.parent / "web" / "sim3d.html",
-        here.parent.parent / "cc牌回转寿司_双电机系统总览.html",
+        here / filename,
+        here.parent.parent / "web" / filename,
+        here.parent.parent / "cc牌回转寿司_双电机系统总览.html" if filename == "sim3d.html" else here / filename,
     ]
     for p in cands:
         if p.exists():
             return p.read_bytes()
-    return b"<html><body style='background:#f3f5f8;color:#516074;font-family:sans-serif;padding:40px;'>sim3d.html not found</body></html>"
+    return fallback
+
+
+def _load_sim3d_bytes() -> bytes:
+    """Locate bundled or workspace sim3d.html for the embedded 3D tab."""
+    return _load_asset_bytes(
+        "sim3d.html",
+        b"<html><body style='background:#f3f5f8;color:#516074;font-family:sans-serif;padding:40px;'>sim3d.html not found</body></html>",
+    )
 
 
 def _make_default_tasks(num_wells: int):
@@ -782,6 +792,8 @@ def launch_desktop_app(edition: str = "lite") -> None:
         .encode("utf-8")
     )
     sim3d_bytes = _load_sim3d_bytes()
+    favicon_svg_bytes = _load_asset_bytes("favicon.svg")
+    favicon_ico_bytes = _load_asset_bytes("app_icon.ico") or _load_asset_bytes("favicon.ico")
 
     logs = []
     heartbeat = {"seen": False, "last": time.monotonic()}
@@ -880,6 +892,18 @@ def launch_desktop_app(edition: str = "lite") -> None:
                 self.send_header("Content-Length", str(len(sim3d_bytes)))
                 self.end_headers()
                 self.wfile.write(sim3d_bytes)
+            elif path == "/favicon.svg" and favicon_svg_bytes:
+                self.send_response(200)
+                self.send_header("Content-Type", "image/svg+xml")
+                self.send_header("Content-Length", str(len(favicon_svg_bytes)))
+                self.end_headers()
+                self.wfile.write(favicon_svg_bytes)
+            elif path == "/favicon.ico" and favicon_ico_bytes:
+                self.send_response(200)
+                self.send_header("Content-Type", "image/x-icon")
+                self.send_header("Content-Length", str(len(favicon_ico_bytes)))
+                self.end_headers()
+                self.wfile.write(favicon_ico_bytes)
             elif path == "/api/init":
                 ports = list_com_ports()
                 cur = ctrl.cfg["bus"]["port"]
