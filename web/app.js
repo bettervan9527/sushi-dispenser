@@ -144,11 +144,11 @@ function syncWellLabels() {
   if ($('nw-10')) $('nw-10').classList.toggle('active', n === 10);
   if ($('nw-12')) $('nw-12').classList.toggle('active', n === 12);
   if ($('disk-title')) $('disk-title').textContent = `${n} 孔转盘交互视图`;
-  if ($('disk-tel-title')) $('disk-tel-title').textContent = `💿 ID=2 ${n}孔转盘 (DLE42 10:1)`;
+  if ($('disk-tel-title')) $('disk-tel-title').textContent = `ID=2 ${n}孔转盘 (DLE42 10:1)`;
   if ($('btn-next-well')) $('btn-next-well').textContent = `下一孔 (+${sd}°)`;
   if ($('btn-quick-batch')) $('btn-quick-batch').textContent = `▶ 按任务表自动分液 (${n - 1}孔)`;
-  if ($('batch-title')) $('batch-title').textContent = `📋 批量分液任务表（2~${n} 号样品瓶，单瓶安全上限 3.0 mL）`;
-  if ($('demo-title')) $('demo-title').textContent = `💿 ${n} 孔转盘独立演示参数（不联动蠕动泵）`;
+  if ($('batch-title')) $('batch-title').textContent = `批量分液任务表（2~${n} 号样品瓶，单瓶安全上限 3.0 mL）`;
+  if ($('demo-title')) $('demo-title').textContent = `${n} 孔转盘独立演示参数（不联动蠕动泵）`;
   if ($('d-disp-lbl')) $('d-disp-lbl').textContent = `2~${n} 号孔每孔停留 (s):`;
 }
 
@@ -318,7 +318,7 @@ window.toggleConnect = async () => {
   if (bus && bus.connected) {
     await bus.disconnect();
     bus = pump = turntable = null;
-    $('btn-connect').textContent = '🔌 连接总线';
+    $('btn-connect').innerHTML = '<svg class="icon" aria-hidden="true"><use href="#plug"/></svg> 连接总线';
     $('btn-connect').className = 'btn-blue';
     setConnBadge('', '未连接');
     resetTelemetryUI();
