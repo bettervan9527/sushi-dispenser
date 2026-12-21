@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="salmon" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#ff8357"/>
+      <stop offset="55%" stop-color="#ff5a36"/>
+      <stop offset="100%" stop-color="#e5391f"/>
+    </linearGradient>
+    <linearGradient id="rice" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="72%" stop-color="#f8f4ec"/>
+      <stop offset="100%" stop-color="#e5dfd4"/>
+    </linearGradient>
+    <clipPath id="salmonClip">
+      <path d="M 24 134 C 24 84, 72 52, 134 52 C 194 52, 232 82, 232 128 C 232 148, 218 160, 198 160 C 166 160, 152 152, 128 152 C 102 152, 86 160, 56 160 C 36 160, 24 148, 24 134 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Soft drop shadow -->
+  <ellipse cx="128" cy="212" rx="88" ry="15" fill="#0f172a" opacity="0.16"/>
+
+  <!-- Plump white rice pillow (shari) -->
+  <path d="M 46 138 L 210 138 C 216 138, 218 166, 206 186 C 194 205, 166 212, 128 212 C 90 212, 62 205, 50 186 C 38 166, 40 138, 46 138 Z"
+        fill="url(#rice)" stroke="#2b3445" stroke-width="10" stroke-linejoin="round"/>
+
+  <!-- Subtle rice grain texture accents -->
+  <ellipse cx="92" cy="184" rx="10" ry="5" fill="#e2dcd0" transform="rotate(-12 92 184)"/>
+  <ellipse cx="134" cy="192" rx="11" ry="5" fill="#e2dcd0" transform="rotate(6 134 192)"/>
+  <ellipse cx="168" cy="181" rx="9" ry="4.5" fill="#e2dcd0" transform="rotate(-8 168 181)"/>
+
+  <!-- Salmon fillet topping (neta) -->
+  <path d="M 24 134 C 24 84, 72 52, 134 52 C 194 52, 232 82, 232 128 C 232 148, 218 160, 198 160 C 166 160, 152 152, 128 152 C 102 152, 86 160, 56 160 C 36 160, 24 148, 24 134 Z"
+        fill="url(#salmon)"/>
+
+  <!-- Crisp white salmon marbling stripes -->
+  <g clip-path="url(#salmonClip)" fill="none" stroke="#ffe7dc" stroke-width="12" stroke-linecap="round">
+    <path d="M 52 162 C 62 118, 86 78, 114 48"/>
+    <path d="M 104 162 C 118 116, 142 78, 170 48"/>
+    <path d="M 158 164 C 174 122, 194 88, 218 64"/>
+  </g>
+
+  <!-- Glossy top highlight -->
+  <path d="M 68 82 C 92 66, 128 62, 158 67" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" opacity="0.45"/>
+
+  <!-- Bold crisp outline for salmon -->
+  <path d="M 24 134 C 24 84, 72 52, 134 52 C 194 52, 232 82, 232 128 C 232 148, 218 160, 198 160 C 166 160, 152 152, 128 152 C 102 152, 86 160, 56 160 C 36 160, 24 148, 24 134 Z"
+        fill="none" stroke="#2b3445" stroke-width="10" stroke-linejoin="round"/>
+</svg>

@@ -134,7 +134,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
   <header>
     <div class="brand">
-      <div class="logo-badge"><svg class="icon" aria-hidden="true"><use href="#disc"/></svg></div>
+      <div class="logo-badge"><img src="/favicon.svg" alt="🍣" style="width:28px;height:28px;display:block;"/></div>
       <div class="brand-txt">
         <h1>cc牌回转寿司(3店) · 双电机自动分液控制台</h1>
         <div class="brand-sub">
