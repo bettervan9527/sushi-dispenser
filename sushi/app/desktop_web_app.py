@@ -229,7 +229,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           </div>
 
           <div class="card">
-            <div class="card-head"><h2><svg class="icon" aria-hidden="true"><use href="#drop"/></svg> 蠕动泵控制 (ID=1)</h2></div>
+            <div class="card-head">
+              <h2><svg class="icon" aria-hidden="true"><use href="#drop"/></svg> 蠕动泵控制 (ID=1)</h2>
+              <select id="dash-liquid" aria-label="当前液体配方" onchange="selectLiquid(this.value)" style="max-width:190px;"></select>
+            </div>
             <div class="row">
               <span style="font-size:12.5px;color:var(--muted);">滴液体积 (mL):</span>
               <input id="dash-vol" type="number" step="0.1" min="0" max="3" value="1.0" />
@@ -311,16 +314,35 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <section id="tab-calib" class="tab-pane hidden">
       <div class="grid-2">
         <div class="card">
-          <div class="card-head"><h2><svg class="icon" aria-hidden="true"><use href="#scale"/></svg> 蠕动泵称重标定 (ID=1)</h2></div>
+          <div class="card-head">
+            <h2><svg class="icon" aria-hidden="true"><use href="#scale"/></svg> 蠕动泵称重标定 (ID=1)</h2>
+            <select id="cal-liquid" aria-label="选择标定液体" onchange="selectLiquid(this.value)" style="max-width:190px;"></select>
+          </div>
           <p style="font-size:12.5px;color:var(--muted);line-height:1.6;">
-            将出液管对准电子天平上的空杯去皮，点击下方输出 1.0 mL，填入实测质量即可自动计算并写回 <code>config.yaml</code>（每圈 3200 脉冲）。
+            先选定目标液体并填入密度 ρ，出液 1.0 mL 后填入天平实测质量 m，系统按 <code>revs新 = revs旧 × ρ / m</code> 自动保存至当前液体配方与 <code>config.yaml</code>（每圈 3200 脉冲）。
           </p>
           <div class="row"><button class="btn-blue" onclick="apiCall('/api/dispense', {volume_ml: 1.0, suck_back: false})"><svg class="icon" aria-hidden="true"><use href="#drop"/></svg> 标定出液 1.0 mL (关闭回吸)</button></div>
-          <div class="row"><span style="width:165px;color:var(--muted);">当前 revs_per_ml:</span><input id="cal-revs" type="number" step="0.1" value="19.2409" style="width:105px;" /></div>
           <div class="row">
-            <span style="width:165px;color:var(--muted);">天平实测质量 m (g):</span>
+            <span style="width:155px;color:var(--muted);">液体密度 ρ (g/mL):</span>
+            <input id="cal-density" type="number" step="0.001" min="0.1" max="5" value="1.0000" style="width:105px;" />
+            <span style="color:var(--muted);font-size:12px;">泵速 (°/s):</span>
+            <input id="cal-speed" type="number" step="30" min="60" max="1440" value="720" style="width:82px;" />
+          </div>
+          <div class="row">
+            <span style="width:155px;color:var(--muted);">防挂滴回吸 (mL):</span>
+            <input id="cal-suck" type="number" step="0.05" min="0" max="1" value="0.1" style="width:105px;" />
+            <span style="color:var(--muted);font-size:12px;">静置 (s):</span>
+            <input id="cal-drip" type="number" step="0.1" min="0" max="10" value="1.0" style="width:82px;" />
+          </div>
+          <div class="row">
+            <span style="width:155px;color:var(--muted);">当前 revs_per_ml:</span>
+            <input id="cal-revs" type="number" step="0.0001" value="19.2409" style="width:105px;" />
+            <button onclick="saveLiquidPreset()">💾 保存配方参数</button>
+          </div>
+          <div class="row">
+            <span style="width:155px;color:var(--muted);">天平实测质量 m (g):</span>
             <input id="cal-mass" type="number" step="0.0001" placeholder="如 1.0000" style="width:105px;" />
-            <button onclick="applyCalibration()">计算并保存</button>
+            <button class="btn-blue" onclick="applyCalibration()">计算并保存到配方</button>
           </div>
         </div>
 
@@ -385,7 +407,51 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     let vialFills = [0.60, ...Array(11).fill(0)];
     let tasks = [];
     let taskStatuses = [];
+    let liquidPresets = {};
+    let activeLiquid = 'water';
     const stepDeg = () => 360 / numWells;
+
+    function renderLiquidSelects() {
+      const opts = Object.entries(liquidPresets)
+        .map(([k, p]) => `<option value="${k}">${p.name}</option>`)
+        .join('');
+      ['dash-liquid', 'cal-liquid'].forEach(id => {
+        const el = $(id);
+        if (el && opts) { el.innerHTML = opts; el.value = activeLiquid; }
+      });
+      const p = liquidPresets[activeLiquid];
+      if (!p) return;
+      if ($('cal-density')) $('cal-density').value = Number(p.density).toFixed(4);
+      if ($('cal-speed')) $('cal-speed').value = p.pump_speed;
+      if ($('cal-suck')) $('cal-suck').value = p.suck_back_ml;
+      if ($('cal-drip')) $('cal-drip').value = p.drip_wait_sec;
+      if ($('cal-revs')) $('cal-revs').value = p.revs_per_ml;
+    }
+
+    async function selectLiquid(key) {
+      const r = await apiCall('/api/select_liquid', { key });
+      if (r && r.ok) {
+        activeLiquid = r.active_liquid;
+        liquidPresets = r.liquids;
+        renderLiquidSelects();
+      }
+    }
+
+    async function saveLiquidPreset() {
+      const r = await apiCall('/api/save_liquid', {
+        key: activeLiquid,
+        density: Number($('cal-density').value) || 1.0,
+        pump_speed: Number($('cal-speed').value) || 720,
+        suck_back_ml: Math.max(0, Number($('cal-suck').value) || 0),
+        drip_wait_sec: Math.max(0, Number($('cal-drip').value) || 0),
+        revs_per_ml: Number($('cal-revs').value) || 19.2409,
+      });
+      if (r && r.ok) {
+        liquidPresets = r.liquids;
+        renderLiquidSelects();
+        alert(`已保存配方「${liquidPresets[activeLiquid].name}」的参数！`);
+      }
+    }
 
     async function apiCall(path, body = null) {
       try {
@@ -556,7 +622,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       $('baud-select').value = String(data.cfg.bus.baudrate || 115200);
       $('d-speed').value = data.cfg.turntable.speed;
       $('d-offset').value = data.cfg.turntable.offset;
-      $('cal-revs').value = data.cfg.pump.revs_per_ml;
+      if (data.liquids) {
+        liquidPresets = data.liquids;
+        activeLiquid = data.active_liquid || 'water';
+        renderLiquidSelects();
+      } else {
+        $('cal-revs').value = data.cfg.pump.revs_per_ml;
+      }
       const n = Number(data.cfg.turntable.num_wells) === 10 ? 10 : 12;
       if (n !== numWells) { numWells = n; dialBuilt = false; }
       syncWellLabels();
@@ -647,9 +719,23 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     }
     async function applyCalibration() {
       const m = Number($('cal-mass').value);
-      if (!m || m <= 0) { alert('请输入大于 0 的天平实测质量'); return; }
-      const r = await apiCall('/api/calibrate', { old_revs: Number($('cal-revs').value), mass_g: m });
-      if (r && r.ok) { $('cal-revs').value = r.new_revs; alert(`标定完成！revs_per_ml = ${r.new_revs}，已写入 config.yaml`); }
+      const density = Number($('cal-density').value) || 1.0;
+      if (!m || m <= 0) { alert('请输入大于 0 的天平实测质量 m (g)'); return; }
+      if (!density || density <= 0) { alert('请输入大于 0 的液体密度 ρ (g/mL)'); return; }
+      const r = await apiCall('/api/calibrate', {
+        key: activeLiquid,
+        old_revs: Number($('cal-revs').value),
+        mass_g: m,
+        density,
+        pump_speed: Number($('cal-speed').value) || 720,
+        suck_back_ml: Math.max(0, Number($('cal-suck').value) || 0),
+        drip_wait_sec: Math.max(0, Number($('cal-drip').value) || 0),
+      });
+      if (r && r.ok) {
+        liquidPresets = r.liquids || liquidPresets;
+        renderLiquidSelects();
+        alert(`标定完成 [${r.liquid_name}]！\n实测体积 V = ${r.vol_real} mL（误差 ${r.err_pct}%）\n新的 revs_per_ml = ${r.new_revs}，已写入配方与 config.yaml`);
+      }
     }
     async function changeMotorId() {
       const oldId = Number($('old-id').value), newId = Number($('new-id').value);
@@ -812,6 +898,46 @@ def launch_desktop_app(edition: str = "lite") -> None:
     ctrl.cfg["turntable"]["num_wells"] = init_wells
     ctrl.cfg["turntable"]["delta_theta"] = round(360.0 / init_wells, 4)
 
+    liquids_path = ctrl.root / "config" / "liquids.json"
+    default_liquids = {
+        "water":   {"name": "实验室自来水 / 纯水", "density": 1.0000, "revs_per_ml": float(ctrl.cfg["pump"].get("revs_per_ml", 19.2409)), "pump_speed": 720.0, "suck_back_ml": 0.10, "drip_wait_sec": 1.0},
+        "ethanol": {"name": "无水乙醇 (低表面张力)", "density": 0.7890, "revs_per_ml": 19.2409, "pump_speed": 540.0, "suck_back_ml": 0.20, "drip_wait_sec": 1.0},
+        "viscous": {"name": "高黏度液 (甘油/缓冲液)", "density": 1.2600, "revs_per_ml": 19.2409, "pump_speed": 240.0, "suck_back_ml": 0.15, "drip_wait_sec": 2.0},
+        "customA": {"name": "自定义试剂 A", "density": 1.0000, "revs_per_ml": 19.2409, "pump_speed": 720.0, "suck_back_ml": 0.10, "drip_wait_sec": 1.0},
+        "customB": {"name": "自定义试剂 B", "density": 1.0000, "revs_per_ml": 19.2409, "pump_speed": 720.0, "suck_back_ml": 0.10, "drip_wait_sec": 1.0},
+    }
+    liquid_store = {"active": "water", "presets": default_liquids}
+    if liquids_path.exists():
+        try:
+            loaded_liq = json.loads(liquids_path.read_text(encoding="utf-8"))
+            if isinstance(loaded_liq.get("presets"), dict):
+                for k, v in default_liquids.items():
+                    if isinstance(loaded_liq["presets"].get(k), dict):
+                        liquid_store["presets"][k].update(loaded_liq["presets"][k])
+            if loaded_liq.get("active") in liquid_store["presets"]:
+                liquid_store["active"] = loaded_liq["active"]
+        except Exception:
+            pass
+
+    def apply_active_liquid(key: str, save_files: bool = False) -> None:
+        if key not in liquid_store["presets"]:
+            key = "water"
+        liquid_store["active"] = key
+        p = liquid_store["presets"][key]
+        ctrl.cfg["pump"]["revs_per_ml"] = float(p["revs_per_ml"])
+        ctrl.cfg["pump"]["speed"] = float(p["pump_speed"])
+        ctrl.cfg["pump"]["suck_back_ml"] = float(p["suck_back_ml"])
+        ctrl.cfg["pump"]["drip_wait_sec"] = float(p["drip_wait_sec"])
+        if save_files:
+            try:
+                liquids_path.parent.mkdir(parents=True, exist_ok=True)
+                liquids_path.write_text(json.dumps(liquid_store, ensure_ascii=False, indent=2), encoding="utf-8")
+            except Exception:
+                pass
+            ctrl.save_config()
+
+    apply_active_liquid(liquid_store["active"], save_files=False)
+
     state = {
         "simulate": False,
         "vial_fills": [0.60] + [0.0] * (init_wells - 1),
@@ -921,7 +1047,10 @@ def launch_desktop_app(edition: str = "lite") -> None:
                 loaded = ctrl.load_tasks()
                 if len(loaded) != nw - 1:
                     loaded = _make_default_tasks(nw)
-                self._json({"ok": True, "ports": ports, "cfg": ctrl.cfg, "tasks": loaded})
+                self._json({
+                    "ok": True, "ports": ports, "cfg": ctrl.cfg, "tasks": loaded,
+                    "liquids": liquid_store["presets"], "active_liquid": liquid_store["active"],
+                })
             elif path == "/api/state":
                 refresh_tel()
                 self._json({
@@ -1078,14 +1207,51 @@ def launch_desktop_app(edition: str = "lite") -> None:
                         state["batch_label"] = "批量分液已完成"
                         ctrl.log(f"全部 {len(rows)} 孔批量分液完成！")
                     self._json(run_bg(_batch))
+                elif path == "/api/select_liquid":
+                    key = str(b.get("key", "water"))
+                    apply_active_liquid(key, save_files=True)
+                    p = liquid_store["presets"][liquid_store["active"]]
+                    ctrl.log(f"已切换液体配方：{p['name']}（ρ={p['density']}, revs={p['revs_per_ml']}, 泵速={p['pump_speed']}°/s）")
+                    self._json({"ok": True, "active_liquid": liquid_store["active"], "liquids": liquid_store["presets"]})
+                elif path == "/api/save_liquid":
+                    key = str(b.get("key", liquid_store["active"]))
+                    if key not in liquid_store["presets"]:
+                        key = "water"
+                    p = liquid_store["presets"][key]
+                    p["density"] = max(0.05, float(b.get("density", p["density"])))
+                    p["pump_speed"] = max(30.0, float(b.get("pump_speed", p["pump_speed"])))
+                    p["suck_back_ml"] = max(0.0, float(b.get("suck_back_ml", p["suck_back_ml"])))
+                    p["drip_wait_sec"] = max(0.0, float(b.get("drip_wait_sec", p["drip_wait_sec"])))
+                    p["revs_per_ml"] = max(0.1, float(b.get("revs_per_ml", p["revs_per_ml"])))
+                    apply_active_liquid(key, save_files=True)
+                    ctrl.log(f"已保存配方 [{p['name']}]：ρ={p['density']}, revs={p['revs_per_ml']}")
+                    self._json({"ok": True, "active_liquid": key, "liquids": liquid_store["presets"]})
                 elif path == "/api/calibrate":
+                    key = str(b.get("key", liquid_store["active"]))
+                    if key not in liquid_store["presets"]:
+                        key = "water"
                     m = float(b["mass_g"])
-                    if m <= 0:
-                        raise ValueError("实测质量必须大于 0")
-                    new_r = round(float(b["old_revs"]) / m, 4)
-                    ctrl.cfg["pump"]["revs_per_ml"] = new_r
-                    ctrl.save_config()
-                    self._json({"ok": True, "new_revs": new_r})
+                    density = float(b.get("density", 1.0))
+                    if m <= 0 or density <= 0:
+                        raise ValueError("实测质量与液体密度必须大于 0")
+                    vol_real = m / density
+                    new_r = round(float(b["old_revs"]) / vol_real, 4)
+                    err_pct = round((vol_real - 1.0) * 100.0, 2)
+                    p = liquid_store["presets"][key]
+                    p["density"] = density
+                    p["revs_per_ml"] = new_r
+                    if "pump_speed" in b:
+                        p["pump_speed"] = max(30.0, float(b["pump_speed"]))
+                    if "suck_back_ml" in b:
+                        p["suck_back_ml"] = max(0.0, float(b["suck_back_ml"]))
+                    if "drip_wait_sec" in b:
+                        p["drip_wait_sec"] = max(0.0, float(b["drip_wait_sec"]))
+                    apply_active_liquid(key, save_files=True)
+                    ctrl.log(f"[标定 · {p['name']}] m={m}g, ρ={density} -> V={vol_real:.4f}mL ({err_pct:+.2f}%) -> revs={new_r}")
+                    self._json({
+                        "ok": True, "new_revs": new_r, "vol_real": round(vol_real, 4),
+                        "err_pct": f"{err_pct:+.2f}", "liquid_name": p["name"], "liquids": liquid_store["presets"],
+                    })
                 elif path == "/api/change_id":
                     if not ctrl.connected or not ctrl.bus:
                         raise RuntimeError("请先连接串口")

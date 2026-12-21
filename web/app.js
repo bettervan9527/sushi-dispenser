@@ -1,24 +1,40 @@
 import { WebModbusBus, ZDTWebMotor, sleep } from './modbus.js';
 
 const STORAGE_KEY = 'sushi_web_cfg_v1';
+const defaultLiquidPresets = {
+  water:   { name: '实验室自来水 / 纯水', density: 1.0000, revsPerMl: 19.2409, pumpSpeed: 720, suckBackMl: 0.10, dripWaitSec: 1.0 },
+  ethanol: { name: '无水乙醇 (低表面张力)', density: 0.7890, revsPerMl: 19.2409, pumpSpeed: 540, suckBackMl: 0.20, dripWaitSec: 1.0 },
+  viscous: { name: '高黏度液 (甘油/缓冲液)', density: 1.2600, revsPerMl: 19.2409, pumpSpeed: 240, suckBackMl: 0.15, dripWaitSec: 2.0 },
+  customA: { name: '自定义试剂 A', density: 1.0000, revsPerMl: 19.2409, pumpSpeed: 720, suckBackMl: 0.10, dripWaitSec: 1.0 },
+  customB: { name: '自定义试剂 B', density: 1.0000, revsPerMl: 19.2409, pumpSpeed: 720, suckBackMl: 0.10, dripWaitSec: 1.0 },
+};
 const defaultCfg = {
-  revsPerMl: 5.0,
+  revsPerMl: 19.2409,
   pumpSpeed: 720,
   preflushSpeed: 1080,
   suckBackMl: 0.1,
   dripWaitSec: 1.0,
   maxVialMl: 3.0,
-  numWells: 10,
+  numWells: 12,
   diskSpeed: 30,
   offset: 0,
   settleSec: 0.5,
   initHold: 2.0,
   rinseWait: 5.0,
   dispenseWait: 4.0,
+  activeLiquid: 'water',
 };
 
-let cfg = { ...defaultCfg, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') };
-cfg.numWells = Number(cfg.numWells) === 12 ? 12 : 10;
+const savedRaw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+let cfg = { ...defaultCfg, ...savedRaw };
+cfg.liquidPresets = Object.fromEntries(
+  Object.entries(defaultLiquidPresets).map(([k, v]) => [k, { ...v, ...(savedRaw.liquidPresets?.[k] || {}) }])
+);
+if (!savedRaw.liquidPresets && savedRaw.revsPerMl) {
+  cfg.liquidPresets.water.revsPerMl = Number(savedRaw.revsPerMl) || 19.2409;
+}
+if (!cfg.liquidPresets[cfg.activeLiquid]) cfg.activeLiquid = 'water';
+cfg.numWells = Number(cfg.numWells) === 10 ? 10 : 12;
 let bus = null, pump = null, turntable = null;
 let busy = false, stopFlag = false, isPro = true, dialBuilt = false, visualDeg = 0;
 let currentWell = 1;
@@ -60,6 +76,52 @@ function resetTelemetryUI() {
   $('d-flag').className = 'badge badge-off'; $('d-flag').textContent = '未连接';
 }
 
+function applyLiquidToRuntime(key) {
+  const p = cfg.liquidPresets[key] || cfg.liquidPresets.water;
+  cfg.activeLiquid = cfg.liquidPresets[key] ? key : 'water';
+  cfg.revsPerMl = Number(p.revsPerMl) || 19.2409;
+  cfg.pumpSpeed = Number(p.pumpSpeed) || 720;
+  cfg.suckBackMl = Math.max(0, Number(p.suckBackMl) || 0);
+  cfg.dripWaitSec = Math.max(0, Number(p.dripWaitSec) || 0);
+}
+
+function renderLiquidSelects() {
+  const opts = Object.entries(cfg.liquidPresets)
+    .map(([k, p]) => `<option value="${k}">${p.name}</option>`)
+    .join('');
+  ['dash-liquid', 'cal-liquid'].forEach(id => {
+    const el = $(id);
+    if (el) { el.innerHTML = opts; el.value = cfg.activeLiquid; }
+  });
+  const p = cfg.liquidPresets[cfg.activeLiquid];
+  if ($('cal-density')) $('cal-density').value = Number(p.density).toFixed(4);
+  if ($('cal-speed')) $('cal-speed').value = p.pumpSpeed;
+  if ($('cal-suck')) $('cal-suck').value = p.suckBackMl;
+  if ($('cal-drip')) $('cal-drip').value = p.dripWaitSec;
+  if ($('cal-revs')) $('cal-revs').value = p.revsPerMl;
+}
+
+window.selectLiquid = (key) => {
+  applyLiquidToRuntime(key);
+  renderLiquidSelects();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+  const p = cfg.liquidPresets[cfg.activeLiquid];
+  log(`已切换液体配方：${p.name}（ρ=${p.density} g/mL, revs=${p.revsPerMl}, 泵速=${p.pumpSpeed}°/s, 回吸=${p.suckBackMl}mL）`);
+};
+
+window.saveLiquidPreset = () => {
+  const p = cfg.liquidPresets[cfg.activeLiquid];
+  p.density = Number($('cal-density')?.value) || 1.0;
+  p.pumpSpeed = Number($('cal-speed')?.value) || 720;
+  p.suckBackMl = Math.max(0, Number($('cal-suck')?.value) || 0);
+  p.dripWaitSec = Math.max(0, Number($('cal-drip')?.value) || 0);
+  p.revsPerMl = Number($('cal-revs')?.value) || 19.2409;
+  applyLiquidToRuntime(cfg.activeLiquid);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+  log(`已保存配方 [${p.name}]：ρ=${p.density}, revs=${p.revsPerMl}, 泵速=${p.pumpSpeed}°/s, 回吸=${p.suckBackMl}mL, 静置=${p.dripWaitSec}s`);
+  alert(`已保存配方「${p.name}」的参数！`);
+};
+
 function saveSettings() {
   cfg.numWells = Number($('d-wells')?.value) === 12 ? 12 : 10;
   cfg.diskSpeed = Number($('d-speed').value) || 30;
@@ -67,7 +129,10 @@ function saveSettings() {
   cfg.initHold = Number($('d-init').value) || 2.0;
   cfg.rinseWait = Number($('d-rinse').value) || 5.0;
   cfg.dispenseWait = Number($('d-disp').value) || 4.0;
-  cfg.revsPerMl = Number($('cal-revs').value) || 5.0;
+  cfg.revsPerMl = Number($('cal-revs').value) || 19.2409;
+  if (cfg.liquidPresets[cfg.activeLiquid]) {
+    cfg.liquidPresets[cfg.activeLiquid].revsPerMl = cfg.revsPerMl;
+  }
   localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
   log('参数已保存到浏览器本地存储。');
 }
@@ -103,12 +168,13 @@ window.setNumWells = (val) => {
 };
 
 function hydrateInputs() {
+  applyLiquidToRuntime(cfg.activeLiquid);
   $('d-init').value = cfg.initHold;
   $('d-rinse').value = cfg.rinseWait;
   $('d-disp').value = cfg.dispenseWait;
   $('d-speed').value = cfg.diskSpeed;
   $('d-offset').value = cfg.offset;
-  $('cal-revs').value = cfg.revsPerMl;
+  renderLiquidSelects();
   syncWellLabels();
   if (!WebModbusBus.isSupported()) {
     const tip = $('browser-tip');
@@ -469,13 +535,25 @@ window.exportCsvFile = () => {
 };
 
 window.applyCalibration = () => {
-  const oldR = Number($('cal-revs').value), m = Number($('cal-mass').value);
+  const oldR = Number($('cal-revs').value);
+  const density = Number($('cal-density')?.value) || 1.0;
+  const m = Number($('cal-mass').value);
   if (!m || m <= 0) { alert('请先输入大于 0 的天平实测质量 m (g)。'); return; }
-  const newR = Number((oldR / m).toFixed(4));
+  if (!density || density <= 0) { alert('请输入大于 0 的液体密度 ρ (g/mL)。'); return; }
+  const volReal = m / density;
+  const newR = Number((oldR / volReal).toFixed(4));
+  const errPct = ((volReal - 1.0) * 100).toFixed(2);
   $('cal-revs').value = newR;
-  cfg.revsPerMl = newR;
-  saveSettings();
-  alert(`标定完成！新的 revs_per_ml = ${newR}，已保存到浏览器。`);
+  const p = cfg.liquidPresets[cfg.activeLiquid];
+  p.density = density;
+  p.revsPerMl = newR;
+  p.pumpSpeed = Number($('cal-speed')?.value) || p.pumpSpeed;
+  p.suckBackMl = Math.max(0, Number($('cal-suck')?.value) ?? p.suckBackMl);
+  p.dripWaitSec = Math.max(0, Number($('cal-drip')?.value) ?? p.dripWaitSec);
+  applyLiquidToRuntime(cfg.activeLiquid);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+  log(`[标定 · ${p.name}] m=${m}g, ρ=${density}g/mL -> V实测=${volReal.toFixed(4)}mL (误差 ${errPct}%) -> 新 revs_per_ml=${newR}`);
+  alert(`标定完成 [${p.name}]！\n实测体积 V = ${volReal.toFixed(4)} mL（误差 ${errPct}%）\n新的 revs_per_ml = ${newR}，已保存至该液体配方。`);
 };
 
 window.changeMotorId = () => runLocked(async () => {
