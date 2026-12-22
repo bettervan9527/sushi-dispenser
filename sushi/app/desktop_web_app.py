@@ -1011,9 +1011,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       if (r && r.ok) alert(`已写入新 ID=${newId}，请断电重启电机生效。`);
     }
     function exportLogs() {
+      const txt = $('log-box').textContent || '';
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      const m = txt.match(/\[(\d{2}):(\d{2}):(\d{2})\]/);
+      const timeSuffix = m ? `${m[1]}-${m[2]}-${m[3]}` : `${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([$('log-box').textContent], { type: 'text/plain;charset=utf-8' }));
-      a.download = 'sushi_modbus_log.txt'; a.click();
+      a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
+      a.download = `sushi_modbus_log_${dateStr}_${timeSuffix}.txt`;
+      a.click();
     }
 
     function updateMotorCard(prefix, s) {
