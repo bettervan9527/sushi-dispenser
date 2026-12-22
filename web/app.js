@@ -104,6 +104,7 @@ function renderLiquidSelects() {
 window.selectLiquid = (key) => {
   applyLiquidToRuntime(key);
   renderLiquidSelects();
+  renderCalibHistory();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
   const p = cfg.liquidPresets[cfg.activeLiquid];
   log(`已切换液体配方：${p.name}（ρ=${p.density} g/mL, revs=${p.revsPerMl}, 泵速=${p.pumpSpeed}°/s, 回吸=${p.suckBackMl}mL）`);
@@ -176,6 +177,7 @@ function hydrateInputs() {
   $('d-offset').value = cfg.offset;
   renderLiquidSelects();
   syncWellLabels();
+  renderCalibHistory();
   if (!WebModbusBus.isSupported()) {
     const tip = $('browser-tip');
     tip.classList.remove('hidden');
@@ -534,6 +536,122 @@ window.exportCsvFile = () => {
   a.download = 'task.csv'; a.click();
 };
 
+const CALIB_HISTORY_KEY = 'sushi_calib_history_v1';
+let calibHistory = [];
+try {
+  const rawHist = JSON.parse(localStorage.getItem(CALIB_HISTORY_KEY) || '[]');
+  if (Array.isArray(rawHist)) calibHistory = rawHist;
+} catch { calibHistory = []; }
+
+function saveCalibHistory() {
+  localStorage.setItem(CALIB_HISTORY_KEY, JSON.stringify(calibHistory));
+}
+
+function fmtDateTime(d = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+window.renderCalibHistory = () => {
+  const tbody = $('cal-hist-tbody');
+  if (!tbody) return;
+  const mode = $('cal-hist-filter')?.value || 'current';
+  const rows = calibHistory
+    .map((r, idx) => ({ ...r, _idx: idx }))
+    .filter(r => mode === 'all' || r.liquidKey === cfg.activeLiquid);
+
+  const n = rows.length;
+  if ($('cal-stat-n')) $('cal-stat-n').textContent = String(n);
+  if (n > 0) {
+    const vols = rows.map(r => Number(r.volReal));
+    const mean = vols.reduce((a, b) => a + b, 0) / n;
+    const avgErr = (mean - 1.0) * 100;
+    if ($('cal-stat-mean')) $('cal-stat-mean').textContent = `${mean.toFixed(4)} mL`;
+    if ($('cal-stat-err')) $('cal-stat-err').textContent = `${avgErr >= 0 ? '+' : ''}${avgErr.toFixed(2)}%`;
+    if (n >= 2) {
+      const variance = vols.reduce((acc, v) => acc + (v - mean) ** 2, 0) / (n - 1);
+      const sd = Math.sqrt(variance);
+      const rsd = mean > 0 ? (sd / mean) * 100 : 0;
+      if ($('cal-stat-rsd')) $('cal-stat-rsd').textContent = `${rsd.toFixed(2)}%`;
+    } else if ($('cal-stat-rsd')) {
+      $('cal-stat-rsd').textContent = '-- (需≥2次)';
+    }
+  } else {
+    if ($('cal-stat-mean')) $('cal-stat-mean').textContent = '--';
+    if ($('cal-stat-err')) $('cal-stat-err').textContent = '--';
+    if ($('cal-stat-rsd')) $('cal-stat-rsd').textContent = '--';
+  }
+
+  if (n === 0) {
+    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:18px;">暂无标定记录，点击上方「计算并保存到配方」后将自动记录。</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = rows.map((r, i) => {
+    const errNum = Number(r.errPct);
+    const errStr = `${errNum >= 0 ? '+' : ''}${errNum.toFixed(2)}%`;
+    const errColor = Math.abs(errNum) <= 2.0 ? '#16a34a' : '#dc2626';
+    return `<tr>
+      <td>${i + 1}</td>
+      <td style="font-family:Consolas;font-size:11.5px;white-space:nowrap;">${r.time}</td>
+      <td>${r.liquidName}</td>
+      <td style="font-family:Consolas;">${Number(r.density).toFixed(4)}</td>
+      <td style="font-family:Consolas;">${Number(r.oldRevs).toFixed(4)}</td>
+      <td style="font-family:Consolas;">${Number(r.massG).toFixed(4)}</td>
+      <td style="font-family:Consolas;">${Number(r.volReal).toFixed(4)}</td>
+      <td style="font-family:Consolas;font-weight:600;color:${errColor};">${errStr}</td>
+      <td style="font-family:Consolas;font-weight:600;">${Number(r.newRevs).toFixed(4)}</td>
+      <td><button style="padding:2px 7px;font-size:11px;" onclick="deleteCalibRow(${r._idx})">删除</button></td>
+    </tr>`;
+  }).join('');
+};
+
+window.deleteCalibRow = (idx) => {
+  if (idx < 0 || idx >= calibHistory.length) return;
+  calibHistory.splice(idx, 1);
+  saveCalibHistory();
+  renderCalibHistory();
+};
+
+window.clearCalibHistory = () => {
+  const mode = $('cal-hist-filter')?.value || 'current';
+  const label = mode === 'all' ? '全部液体的所有标定记录' : `当前液体 [${cfg.liquidPresets[cfg.activeLiquid]?.name}] 的标定记录`;
+  if (!confirm(`确定要清空${label}吗？此操作不可撤销。`)) return;
+  if (mode === 'all') {
+    calibHistory = [];
+  } else {
+    calibHistory = calibHistory.filter(r => r.liquidKey !== cfg.activeLiquid);
+  }
+  saveCalibHistory();
+  renderCalibHistory();
+  log(`已清空${label}。`);
+};
+
+window.exportCalibCsv = () => {
+  const mode = $('cal-hist-filter')?.value || 'current';
+  const rows = calibHistory.filter(r => mode === 'all' || r.liquidKey === cfg.activeLiquid);
+  if (!rows.length) { alert('当前没有可导出的标定记录。'); return; }
+  const header = '序号,标定时间,液体名称,密度(g/mL),标定前revs_per_ml,天平实测质量(g),折算实测体积(mL),相对误差(%),标定后revs_per_ml';
+  const lines = rows.map((r, i) => [
+    i + 1,
+    r.time,
+    `"${String(r.liquidName).replace(/"/g, '""')}"`,
+    Number(r.density).toFixed(4),
+    Number(r.oldRevs).toFixed(4),
+    Number(r.massG).toFixed(4),
+    Number(r.volReal).toFixed(4),
+    Number(r.errPct).toFixed(2),
+    Number(r.newRevs).toFixed(4),
+  ].join(','));
+  const csv = '\uFEFF' + [header, ...lines].join('\r\n') + '\r\n';
+  const today = new Date().toISOString().slice(0, 10);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `calibration_history_${today}.csv`;
+  a.click();
+  log(`已导出 ${rows.length} 条标定记录至 calibration_history_${today}.csv`);
+};
+
 window.applyCalibration = () => {
   const oldR = Number($('cal-revs').value);
   const density = Number($('cal-density')?.value) || 1.0;
@@ -542,7 +660,8 @@ window.applyCalibration = () => {
   if (!density || density <= 0) { alert('请输入大于 0 的液体密度 ρ (g/mL)。'); return; }
   const volReal = m / density;
   const newR = Number((oldR / volReal).toFixed(4));
-  const errPct = ((volReal - 1.0) * 100).toFixed(2);
+  const errNum = Number(((volReal - 1.0) * 100).toFixed(2));
+  const errPct = `${errNum >= 0 ? '+' : ''}${errNum.toFixed(2)}`;
   $('cal-revs').value = newR;
   const p = cfg.liquidPresets[cfg.activeLiquid];
   p.density = density;
@@ -552,8 +671,21 @@ window.applyCalibration = () => {
   p.dripWaitSec = Math.max(0, Number($('cal-drip')?.value) ?? p.dripWaitSec);
   applyLiquidToRuntime(cfg.activeLiquid);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+  calibHistory.push({
+    time: fmtDateTime(),
+    liquidKey: cfg.activeLiquid,
+    liquidName: p.name,
+    density: Number(density.toFixed(4)),
+    oldRevs: Number(oldR.toFixed(4)),
+    massG: Number(m.toFixed(4)),
+    volReal: Number(volReal.toFixed(4)),
+    errPct: errNum,
+    newRevs: newR,
+  });
+  saveCalibHistory();
+  renderCalibHistory();
   log(`[标定 · ${p.name}] m=${m}g, ρ=${density}g/mL -> V实测=${volReal.toFixed(4)}mL (误差 ${errPct}%) -> 新 revs_per_ml=${newR}`);
-  alert(`标定完成 [${p.name}]！\n实测体积 V = ${volReal.toFixed(4)} mL（误差 ${errPct}%）\n新的 revs_per_ml = ${newR}，已保存至该液体配方。`);
+  alert(`标定完成 [${p.name}]！\n实测体积 V = ${volReal.toFixed(4)} mL（误差 ${errPct}%）\n新的 revs_per_ml = ${newR}，已保存并记录至历史表。`);
 };
 
 window.changeMotorId = () => runLocked(async () => {

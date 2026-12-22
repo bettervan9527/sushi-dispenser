@@ -257,6 +257,45 @@
           </div>
         </div>
       </div>
+
+      <div class="card" style="margin-top:14px;">
+        <div class="card-head">
+          <h2><svg class="icon" aria-hidden="true"><use href="#list"/></svg> 标定历史记录与统计 <span style="font-size:11.5px;font-weight:400;color:var(--muted);">（自动持久化至浏览器本地存储）</span></h2>
+          <div class="row" style="gap:6px;">
+            <select id="cal-hist-filter" aria-label="筛选液体" onchange="renderCalibHistory()" style="font-size:12px;">
+              <option value="current">仅当前液体</option>
+              <option value="all">全部液体</option>
+            </select>
+            <button onclick="exportCalibCsv()">📥 导出标定 CSV</button>
+            <button class="btn-red" onclick="clearCalibHistory()">清空记录</button>
+          </div>
+        </div>
+        <div id="cal-stats-bar" class="row" style="gap:10px;margin-bottom:10px;flex-wrap:wrap;font-size:12.5px;">
+          <span class="domain-pill">样本数: <strong id="cal-stat-n">0</strong> 次</span>
+          <span class="domain-pill">实测体积均值: <strong id="cal-stat-mean">--</strong></span>
+          <span class="domain-pill">平均相对误差: <strong id="cal-stat-err">--</strong></span>
+          <span class="domain-pill">重复性 RSD: <strong id="cal-stat-rsd">--</strong></span>
+        </div>
+        <div style="overflow-x:auto;max-height:280px;">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>标定时间</th>
+                <th>液体名称</th>
+                <th>密度 ρ</th>
+                <th>标定前 revs</th>
+                <th>实测质量 (g)</th>
+                <th>实测体积 (mL)</th>
+                <th>相对误差</th>
+                <th>标定后 revs</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="cal-hist-tbody"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- TAB 5: 3D SIMULATION -->

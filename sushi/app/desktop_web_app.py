@@ -6,6 +6,8 @@ Unified Material-3 Desktop Shell for cc牌回转寿司(3店) EXEs (Pro & Lite).
 - Launches Edge/Chrome in --app --guest --disable-sync mode with heartbeat keep-alive
 """
 
+import csv
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -362,6 +364,45 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           </div>
         </div>
       </div>
+
+      <div class="card" style="margin-top:14px;">
+        <div class="card-head">
+          <h2><svg class="icon" aria-hidden="true"><use href="#list"/></svg> 标定历史记录与统计 <span style="font-size:11.5px;font-weight:400;color:var(--muted);">（自动保存至 sushi/config/calibration_history.csv）</span></h2>
+          <div class="row" style="gap:6px;">
+            <select id="cal-hist-filter" aria-label="筛选液体" onchange="renderCalibHistory()" style="font-size:12px;">
+              <option value="current">仅当前液体</option>
+              <option value="all">全部液体</option>
+            </select>
+            <button onclick="exportCalibCsv()">📥 导出标定 CSV</button>
+            <button class="btn-red" onclick="clearCalibHistory()">清空记录</button>
+          </div>
+        </div>
+        <div id="cal-stats-bar" class="row" style="gap:10px;margin-bottom:10px;flex-wrap:wrap;font-size:12.5px;">
+          <span class="domain-pill">样本数: <strong id="cal-stat-n">0</strong> 次</span>
+          <span class="domain-pill">实测体积均值: <strong id="cal-stat-mean">--</strong></span>
+          <span class="domain-pill">平均相对误差: <strong id="cal-stat-err">--</strong></span>
+          <span class="domain-pill">重复性 RSD: <strong id="cal-stat-rsd">--</strong></span>
+        </div>
+        <div style="overflow-x:auto;max-height:280px;">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>标定时间</th>
+                <th>液体名称</th>
+                <th>密度 ρ</th>
+                <th>标定前 revs</th>
+                <th>实测质量 (g)</th>
+                <th>实测体积 (mL)</th>
+                <th>相对误差</th>
+                <th>标定后 revs</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="cal-hist-tbody"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- TAB 5: 3D SIMULATION -->
@@ -434,6 +475,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         activeLiquid = r.active_liquid;
         liquidPresets = r.liquids;
         renderLiquidSelects();
+        renderCalibHistory();
       }
     }
 
@@ -629,6 +671,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       } else {
         $('cal-revs').value = data.cfg.pump.revs_per_ml;
       }
+      if (Array.isArray(data.calib_history)) {
+        calibHistory = data.calib_history;
+        renderCalibHistory();
+      }
       const n = Number(data.cfg.turntable.num_wells) === 10 ? 10 : 12;
       if (n !== numWells) { numWells = n; dialBuilt = false; }
       syncWellLabels();
@@ -717,6 +763,106 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       if (!connected && $('chk-sim').checked) await toggleConnect();
       await apiCall('/api/run_batch', { tasks, preflush: $('quick-preflush').checked });
     }
+    let calibHistory = [];
+
+    function renderCalibHistory() {
+      const tbody = $('cal-hist-tbody');
+      if (!tbody) return;
+      const mode = $('cal-hist-filter')?.value || 'current';
+      const rows = calibHistory
+        .map((r, idx) => ({ ...r, _idx: idx }))
+        .filter(r => mode === 'all' || r.liquidKey === activeLiquid);
+
+      const n = rows.length;
+      if ($('cal-stat-n')) $('cal-stat-n').textContent = String(n);
+      if (n > 0) {
+        const vols = rows.map(r => Number(r.volReal));
+        const mean = vols.reduce((a, b) => a + b, 0) / n;
+        const avgErr = (mean - 1.0) * 100;
+        if ($('cal-stat-mean')) $('cal-stat-mean').textContent = `${mean.toFixed(4)} mL`;
+        if ($('cal-stat-err')) $('cal-stat-err').textContent = `${avgErr >= 0 ? '+' : ''}${avgErr.toFixed(2)}%`;
+        if (n >= 2) {
+          const variance = vols.reduce((acc, v) => acc + (v - mean) ** 2, 0) / (n - 1);
+          const sd = Math.sqrt(variance);
+          const rsd = mean > 0 ? (sd / mean) * 100 : 0;
+          if ($('cal-stat-rsd')) $('cal-stat-rsd').textContent = `${rsd.toFixed(2)}%`;
+        } else if ($('cal-stat-rsd')) {
+          $('cal-stat-rsd').textContent = '-- (需≥2次)';
+        }
+      } else {
+        if ($('cal-stat-mean')) $('cal-stat-mean').textContent = '--';
+        if ($('cal-stat-err')) $('cal-stat-err').textContent = '--';
+        if ($('cal-stat-rsd')) $('cal-stat-rsd').textContent = '--';
+      }
+
+      if (n === 0) {
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:18px;">暂无标定记录，点击上方「计算并保存到配方」后将自动记录并写入 calibration_history.csv。</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map((r, i) => {
+        const errNum = Number(r.errPct);
+        const errStr = `${errNum >= 0 ? '+' : ''}${errNum.toFixed(2)}%`;
+        const errColor = Math.abs(errNum) <= 2.0 ? '#16a34a' : '#dc2626';
+        return `<tr>
+          <td>${i + 1}</td>
+          <td style="font-family:Consolas;font-size:11.5px;white-space:nowrap;">${r.time}</td>
+          <td>${r.liquidName}</td>
+          <td style="font-family:Consolas;">${Number(r.density).toFixed(4)}</td>
+          <td style="font-family:Consolas;">${Number(r.oldRevs).toFixed(4)}</td>
+          <td style="font-family:Consolas;">${Number(r.massG).toFixed(4)}</td>
+          <td style="font-family:Consolas;">${Number(r.volReal).toFixed(4)}</td>
+          <td style="font-family:Consolas;font-weight:600;color:${errColor};">${errStr}</td>
+          <td style="font-family:Consolas;font-weight:600;">${Number(r.newRevs).toFixed(4)}</td>
+          <td><button style="padding:2px 7px;font-size:11px;" onclick="deleteCalibRow(${r._idx})">删除</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function deleteCalibRow(idx) {
+      const r = await apiCall('/api/delete_calib', { index: idx });
+      if (r && r.ok) {
+        calibHistory = r.calib_history || [];
+        renderCalibHistory();
+      }
+    }
+
+    async function clearCalibHistory() {
+      const mode = $('cal-hist-filter')?.value || 'current';
+      const curName = (liquidPresets[activeLiquid] && liquidPresets[activeLiquid].name) || activeLiquid;
+      const label = mode === 'all' ? '全部液体的所有标定记录' : `当前液体 [${curName}] 的标定记录`;
+      if (!confirm(`确定要清空${label}吗？此操作会同步更新 calibration_history.csv。`)) return;
+      const r = await apiCall('/api/clear_calib', { mode, liquid_key: activeLiquid });
+      if (r && r.ok) {
+        calibHistory = r.calib_history || [];
+        renderCalibHistory();
+      }
+    }
+
+    function exportCalibCsv() {
+      const mode = $('cal-hist-filter')?.value || 'current';
+      const rows = calibHistory.filter(r => mode === 'all' || r.liquidKey === activeLiquid);
+      if (!rows.length) { alert('当前没有可导出的标定记录。'); return; }
+      const header = '序号,标定时间,液体名称,密度(g/mL),标定前revs_per_ml,天平实测质量(g),折算实测体积(mL),相对误差(%),标定后revs_per_ml';
+      const lines = rows.map((r, i) => [
+        i + 1,
+        r.time,
+        `"${String(r.liquidName).replace(/"/g, '""')}"`,
+        Number(r.density).toFixed(4),
+        Number(r.oldRevs).toFixed(4),
+        Number(r.massG).toFixed(4),
+        Number(r.volReal).toFixed(4),
+        Number(r.errPct).toFixed(2),
+        Number(r.newRevs).toFixed(4),
+      ].join(','));
+      const csv = '\uFEFF' + [header, ...lines].join('\r\n') + '\r\n';
+      const today = new Date().toISOString().slice(0, 10);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `calibration_history_${today}.csv`;
+      a.click();
+    }
+
     async function applyCalibration() {
       const m = Number($('cal-mass').value);
       const density = Number($('cal-density').value) || 1.0;
@@ -733,8 +879,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       });
       if (r && r.ok) {
         liquidPresets = r.liquids || liquidPresets;
+        calibHistory = r.calib_history || calibHistory;
         renderLiquidSelects();
-        alert(`标定完成 [${r.liquid_name}]！\n实测体积 V = ${r.vol_real} mL（误差 ${r.err_pct}%）\n新的 revs_per_ml = ${r.new_revs}，已写入配方与 config.yaml`);
+        renderCalibHistory();
+        alert(`标定完成 [${r.liquid_name}]！\n实测体积 V = ${r.vol_real} mL（误差 ${r.err_pct}%）\n新的 revs_per_ml = ${r.new_revs}，已写入配方、config.yaml 及 calibration_history.csv`);
       }
     }
     async function changeMotorId() {
@@ -938,6 +1086,54 @@ def launch_desktop_app(edition: str = "lite") -> None:
 
     apply_active_liquid(liquid_store["active"], save_files=False)
 
+    calib_csv_path = ctrl.root / "config" / "calibration_history.csv"
+    calib_csv_fields = [
+        "序号", "标定时间", "液体ID", "液体名称", "密度(g/mL)",
+        "标定前revs_per_ml", "天平实测质量(g)", "折算实测体积(mL)", "相对误差(%)", "标定后revs_per_ml",
+    ]
+    calib_history = []
+    if calib_csv_path.exists():
+        try:
+            with open(calib_csv_path, "r", encoding="utf-8-sig", newline="") as f:
+                for row in csv.DictReader(f):
+                    if not row or not row.get("标定时间"):
+                        continue
+                    calib_history.append({
+                        "time": row.get("标定时间", ""),
+                        "liquidKey": row.get("液体ID", "water") or "water",
+                        "liquidName": row.get("液体名称", ""),
+                        "density": float(row.get("密度(g/mL)", 1.0) or 1.0),
+                        "oldRevs": float(row.get("标定前revs_per_ml", 0.0) or 0.0),
+                        "massG": float(row.get("天平实测质量(g)", 0.0) or 0.0),
+                        "volReal": float(row.get("折算实测体积(mL)", 0.0) or 0.0),
+                        "errPct": float(row.get("相对误差(%)", 0.0) or 0.0),
+                        "newRevs": float(row.get("标定后revs_per_ml", 0.0) or 0.0),
+                    })
+        except Exception:
+            calib_history = []
+
+    def save_calib_csv() -> None:
+        try:
+            calib_csv_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(calib_csv_path, "w", encoding="utf-8-sig", newline="") as f:
+                w = csv.writer(f)
+                w.writerow(calib_csv_fields)
+                for idx, r in enumerate(calib_history, 1):
+                    w.writerow([
+                        idx,
+                        r["time"],
+                        r["liquidKey"],
+                        r["liquidName"],
+                        f"{float(r['density']):.4f}",
+                        f"{float(r['oldRevs']):.4f}",
+                        f"{float(r['massG']):.4f}",
+                        f"{float(r['volReal']):.4f}",
+                        f"{float(r['errPct']):.2f}",
+                        f"{float(r['newRevs']):.4f}",
+                    ])
+        except Exception:
+            pass
+
     state = {
         "simulate": False,
         "vial_fills": [0.60] + [0.0] * (init_wells - 1),
@@ -1050,6 +1246,7 @@ def launch_desktop_app(edition: str = "lite") -> None:
                 self._json({
                     "ok": True, "ports": ports, "cfg": ctrl.cfg, "tasks": loaded,
                     "liquids": liquid_store["presets"], "active_liquid": liquid_store["active"],
+                    "calib_history": calib_history,
                 })
             elif path == "/api/state":
                 refresh_tel()
@@ -1247,11 +1444,40 @@ def launch_desktop_app(edition: str = "lite") -> None:
                     if "drip_wait_sec" in b:
                         p["drip_wait_sec"] = max(0.0, float(b["drip_wait_sec"]))
                     apply_active_liquid(key, save_files=True)
-                    ctrl.log(f"[标定 · {p['name']}] m={m}g, ρ={density} -> V={vol_real:.4f}mL ({err_pct:+.2f}%) -> revs={new_r}")
+                    calib_history.append({
+                        "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                        "liquidKey": key,
+                        "liquidName": p["name"],
+                        "density": round(density, 4),
+                        "oldRevs": round(float(b["old_revs"]), 4),
+                        "massG": round(m, 4),
+                        "volReal": round(vol_real, 4),
+                        "errPct": err_pct,
+                        "newRevs": new_r,
+                    })
+                    save_calib_csv()
+                    ctrl.log(f"[标定 · {p['name']}] m={m}g, ρ={density} -> V={vol_real:.4f}mL ({err_pct:+.2f}%) -> revs={new_r} (已写入 calibration_history.csv)")
                     self._json({
                         "ok": True, "new_revs": new_r, "vol_real": round(vol_real, 4),
                         "err_pct": f"{err_pct:+.2f}", "liquid_name": p["name"], "liquids": liquid_store["presets"],
+                        "calib_history": calib_history,
                     })
+                elif path == "/api/delete_calib":
+                    idx = int(b.get("index", -1))
+                    if 0 <= idx < len(calib_history):
+                        calib_history.pop(idx)
+                        save_calib_csv()
+                    self._json({"ok": True, "calib_history": calib_history})
+                elif path == "/api/clear_calib":
+                    mode = str(b.get("mode", "current"))
+                    lk = str(b.get("liquid_key", liquid_store["active"]))
+                    if mode == "all":
+                        calib_history.clear()
+                    else:
+                        calib_history[:] = [r for r in calib_history if r.get("liquidKey") != lk]
+                    save_calib_csv()
+                    ctrl.log("已清空标定历史记录并同步更新 calibration_history.csv。")
+                    self._json({"ok": True, "calib_history": calib_history})
                 elif path == "/api/change_id":
                     if not ctrl.connected or not ctrl.bus:
                         raise RuntimeError("请先连接串口")
