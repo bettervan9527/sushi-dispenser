@@ -8,19 +8,48 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <style>
     :root {
-      --bg: #0b1120;
-      --surface: #111827;
-      --card: #1e293b;
-      --border: #334155;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --primary: #3b82f6;
-      --accent: #22c55e;
-      --danger: #ef4444;
+      color-scheme: light;
+      --bg: #f3f5f8;
+      --surface: #ffffff;
+      --card: #ffffff;
+      --control: #f8fafd;
+      --pill: #e9eff7;
+      --pill-ink: #2c435d;
+      --border: #d3dae4;
+      --text: #202b3b;
+      --muted: #516074;
+      --primary: #255988;
+      --accent: #1d6b52;
+      --danger-bg: #fdeaea;
+      --danger-line: #e9b1b1;
+      --danger-ink: #a32626;
+      --stage-bg: #e8eef5;
+      --hud-bg: rgba(255, 255, 255, 0.90);
+      --svg-bg: #182232;
+    }
+    :root[data-theme="night"] {
+      color-scheme: dark;
+      --bg: #0d131d;
+      --surface: #141d2b;
+      --card: #141d2b;
+      --control: #1a2435;
+      --pill: #202e44;
+      --pill-ink: #d4e3f6;
+      --border: #29374c;
+      --text: #e8eef7;
+      --muted: #99abc2;
+      --primary: #7cb8f2;
+      --accent: #4ec2a1;
+      --danger-bg: #351b21;
+      --danger-line: #7a3441;
+      --danger-ink: #f7a6b2;
+      --stage-bg: #111824;
+      --hud-bg: rgba(20, 29, 43, 0.88);
+      --svg-bg: #0f172a;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
@@ -28,35 +57,50 @@
       flex-direction: column;
       overflow: hidden;
     }
+    svg.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .icon {
+      width: 15px; height: 15px; flex: none;
+      fill: none; stroke: currentColor; stroke-width: 1.85;
+      stroke-linecap: round; stroke-linejoin: round;
+    }
     header {
-      padding: 10px 16px;
+      padding: 10px 14px;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       z-index: 20;
     }
-    .brand h1 { font-size: 15.5px; font-weight: 700; }
+    body.embedded header { padding: 8px 12px; }
+    body.embedded .brand { display: none; }
+    .brand { display: flex; align-items: center; gap: 8px; }
+    .brand h1 { font-size: 14.5px; font-weight: 700; color: var(--text); }
     .toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    .divider { width: 1px; height: 20px; background: var(--border); margin: 0 2px; }
+    .divider { width: 1px; height: 18px; background: var(--border); margin: 0 2px; }
     button {
-      background: var(--card);
-      color: var(--muted);
+      background: var(--control);
+      color: var(--text);
       border: 1px solid var(--border);
-      padding: 6px 11px;
-      border-radius: 7px;
+      padding: 6px 10px;
+      border-radius: 9px;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 550;
       cursor: pointer;
-      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: border-color 0.15s, background 0.15s, color 0.15s;
     }
-    button:hover { color: var(--text); border-color: #64748b; }
+    button:hover { border-color: var(--primary); color: var(--primary); }
     button.active { background: var(--primary); border-color: var(--primary); color: #fff; }
-    button.run-on { background: #16a34a; border-color: #16a34a; color: #fff; }
-    button.run-off { background: #dc2626; border-color: #dc2626; color: #fff; }
+    :root[data-theme="night"] button.active { color: #0b1625; }
+    button.run-on { background: var(--accent); border-color: var(--accent); color: #fff; }
+    :root[data-theme="night"] button.run-on { color: #072019; }
+    button.run-off { background: var(--primary); border-color: var(--primary); color: #fff; }
+    :root[data-theme="night"] button.run-off { color: #0b1625; }
     .hidden { display: none !important; }
 
     .main {
@@ -67,12 +111,13 @@
     }
     .stage {
       position: relative;
-      background: radial-gradient(circle at 50% 42%, #18263d 0%, #090e1a 100%);
-      height: calc(100vh - 54px);
+      background: var(--stage-bg);
+      height: calc(100vh - 50px);
       overflow: hidden;
       display: flex;
       flex-direction: column;
     }
+    body.embedded .stage { height: calc(100vh - 46px); }
     #view-3d { position: relative; flex: 1; width: 100%; height: 100%; }
     #three-mount { width: 100%; height: 100%; }
     #three-mount canvas { display: block; width: 100% !important; height: 100% !important; }
@@ -99,37 +144,39 @@
       z-index: 10;
     }
     .pill {
-      background: rgba(15, 23, 42, 0.86);
-      backdrop-filter: blur(6px);
+      background: var(--hud-bg);
+      backdrop-filter: blur(8px);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 5px 10px;
+      border-radius: 20px;
+      padding: 5px 11px;
       font-size: 11.5px;
       color: var(--muted);
       pointer-events: auto;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
     }
     .pill strong { color: var(--text); }
+    .pill.status-pill { border-color: var(--primary); color: var(--text); font-weight: 550; }
     .legend { display: flex; flex-wrap: wrap; gap: 10px; }
-    .legend span { display: inline-flex; align-items: center; gap: 4px; color: var(--text); }
+    .legend span { display: inline-flex; align-items: center; gap: 4px; color: var(--text); font-weight: 500; }
     .swatch { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
 
     /* 2D Schematic View */
     #view-2d {
       flex: 1;
-      padding: 16px;
+      padding: 14px;
       overflow: auto;
       display: flex;
       flex-direction: column;
       gap: 12px;
-      background: #0b1220;
+      background: var(--bg);
     }
     .svg-box {
-      background: #0f172a;
+      background: var(--svg-bg);
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 14px;
       padding: 12px;
       overflow-x: auto;
     }
@@ -137,13 +184,13 @@
     .wire-2d { transition: opacity 0.2s ease; }
     .dim { opacity: 0.12 !important; }
     .warn-box {
-      padding: 10px 12px;
-      border-radius: 9px;
-      background: rgba(239,68,68,0.12);
-      border: 1px solid rgba(239,68,68,0.38);
-      color: #fecaca;
+      padding: 10px 13px;
+      border-radius: 10px;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-line);
+      color: var(--danger-ink);
       font-size: 12px;
-      line-height: 1.5;
+      line-height: 1.55;
     }
     #offline-banner {
       position: absolute;
@@ -151,9 +198,9 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: rgba(11,17,32,0.92);
-      color: #fde68a;
-      font-size: 14px;
+      background: var(--hud-bg);
+      color: var(--text);
+      font-size: 13.5px;
       text-align: center;
       padding: 24px;
       z-index: 15;
@@ -161,24 +208,36 @@
   </style>
 </head>
 <body>
+<svg class="defs" aria-hidden="true"><defs>
+  <symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Zm-9 5 9 5 9-5m-9 5v10"/></symbol>
+  <symbol id="scheme" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="14" width="7" height="6" rx="1.5"/><path d="M10 7h5a2 2 0 0 1 2 2v5M7 10v5a2 2 0 0 0 2 2h5"/></symbol>
+  <symbol id="sync" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.6-5.7L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.6 5.7L4 15.5M4 20v-4.5h4.5"/></symbol>
+  <symbol id="disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 6h.01M7 10h.01m1 6h.01m8 0h.01m1-6h.01"/></symbol>
+  <symbol id="drop" viewBox="0 0 24 24"><path d="M12 2C10 7 4.5 11.5 4.5 15a7.5 7.5 0 0 0 15 0C19.5 11.5 14 7 12 2Z"/><path d="M8.3 15a3.7 3.7 0 0 0 3.7 3.7"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5"/></symbol>
+  <symbol id="lid" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></symbol>
+  <symbol id="cam-top" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8m-3-3 3 3 3-3"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+</defs></svg>
   <header>
     <div class="brand">
-      <h1>🍣 cc牌回转寿司(3店) · 双 ZDT_X42S 闭环电机接线与运行仿真</h1>
+      <img src="./favicon.svg" alt="🍣" style="width:24px;height:24px;display:block;"/>
+      <h1>cc牌回转寿司(3店) · 双 ZDT_X42S 闭环电机接线与运行仿真</h1>
     </div>
 
     <div class="toolbar">
-      <button id="tab-3d" class="active" onclick="setMainView('3d')">🧊 3D 运行仿真</button>
-      <button id="tab-2d" onclick="setMainView('2d')">📐 2D 接线原理图</button>
+      <button id="tab-3d" class="active" onclick="setMainView('3d')"><svg class="icon" aria-hidden="true"><use href="#cube"/></svg> 3D 运行仿真</button>
+      <button id="tab-2d" onclick="setMainView('2d')"><svg class="icon" aria-hidden="true"><use href="#scheme"/></svg> 2D 接线原理图</button>
       <span class="divider"></span>
 
-      <button id="sm-dual" class="active" onclick="setSimMode('dual')">🔄 联合分液</button>
-      <button id="sm-turntable" onclick="setSimMode('turntable')">💿 仅转盘</button>
-      <button id="sm-pump" onclick="setSimMode('pump')">💧 仅蠕动泵</button>
+      <button id="sm-dual" class="active" onclick="setSimMode('dual')"><svg class="icon" aria-hidden="true"><use href="#sync"/></svg> 联合分液</button>
+      <button id="sm-turntable" onclick="setSimMode('turntable')"><svg class="icon" aria-hidden="true"><use href="#disc"/></svg> 仅转盘</button>
+      <button id="sm-pump" onclick="setSimMode('pump')"><svg class="icon" aria-hidden="true"><use href="#drop"/></svg> 仅蠕动泵</button>
       <button id="btn-run" class="run-off" onclick="toggleRun()">▶ 开始运行</button>
-      <button onclick="resetSim()">🔁 重置</button>
-      <button id="btn-lid" onclick="toggleLid()">🔓 翻开泵盖</button>
-      <label class="pill" style="padding:4px 8px;">
-        倍速 <input id="speed-slider" type="range" min="1" max="8" value="3" style="width:56px;accent-color:#3b82f6;" />
+      <button onclick="resetSim()"><svg class="icon" aria-hidden="true"><use href="#reset"/></svg> 重置</button>
+      <button id="btn-lid" onclick="toggleLid()"><svg class="icon" aria-hidden="true"><use href="#lid"/></svg> 翻开泵盖</button>
+      <label class="pill" style="padding:4px 10px;">
+        倍速 <input id="speed-slider" type="range" min="1" max="8" value="3" style="width:56px;accent-color:var(--primary);" />
       </label>
 
       <span class="divider"></span>
@@ -194,12 +253,12 @@
       <div id="view-3d">
         <div id="three-mount"></div>
         <div id="offline-banner" class="hidden">
-          未加载到 Three.js（请联网刷新页面，或切换上方「📐 2D 接线原理图」离线查看）。
+          未加载到 Three.js（请联网刷新页面，或切换上方「2D 接线原理图」离线查看）。
         </div>
         <div class="hud-top">
-          <button onclick="setCamPreset('top')">⬇ 俯视走线</button>
-          <button onclick="setCamPreset('front')">👁 正面平视</button>
-          <div class="pill" id="sim-status" style="border-color:#3b82f6;color:#e2e8f0;">⏸ 待命中 · 点击「开始运行」启动当前模式</div>
+          <button onclick="setCamPreset('top')"><svg class="icon" aria-hidden="true"><use href="#cam-top"/></svg> 俯视走线</button>
+          <button onclick="setCamPreset('front')"><svg class="icon" aria-hidden="true"><use href="#eye"/></svg> 正面平视</button>
+          <div class="pill status-pill" id="sim-status">待命中 · 点击「开始运行」启动当前模式</div>
         </div>
         <div class="hud-bottom">
           <div class="pill legend">
@@ -387,7 +446,7 @@
       if (!el) return;
       if (customMsg) { el.textContent = customMsg; return; }
       if (!simSteps.length) return;
-      el.textContent = running ? simSteps[simIdx].text : `⏸ 待命中 · 点击「开始运行」或直接点击转盘孔位 (#1~#10)`;
+      el.textContent = running ? simSteps[simIdx].text : `待命中 · 点击「开始运行」或直接点击转盘孔位 (#1~#10)`;
     }
 
     function resetSim() {
@@ -408,7 +467,7 @@
       running = !running;
       manualTargetDeg = null;
       const btn = document.getElementById('btn-run');
-      btn.textContent = running ? '⏸ 运行中' : '▶ 开始运行';
+      btn.textContent = running ? '❚❚ 运行中' : '▶ 开始运行';
       btn.className = running ? 'run-on' : 'run-off';
       updateStatusHUD();
     }
@@ -416,7 +475,7 @@
     function toggleLid() {
       lidOpen = !lidOpen;
       const btn = document.getElementById('btn-lid');
-      btn.textContent = lidOpen ? '🔒 合上泵盖' : '🔓 翻开泵盖';
+      btn.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#lid"/></svg> ${lidOpen ? '合上泵盖' : '翻开泵盖'}`;
       btn.classList.toggle('active', lidOpen);
     }
 
@@ -456,7 +515,7 @@
         if (Math.abs(diff) <= step) {
           turntableDeg = (manualTargetDeg + 360) % 360;
           manualTargetDeg = null;
-          updateStatusHUD(`🎯 已手动定位至 #${String(activeWell).padStart(2,'0')} 孔 (${turntableDeg.toFixed(1)}°)`);
+          updateStatusHUD(`已手动定位至 #${String(activeWell).padStart(2,'0')} 孔 (${turntableDeg.toFixed(1)}°)`);
         } else {
           turntableDeg = (turntableDeg + Math.sign(diff) * step + 360) % 360;
         }
@@ -522,8 +581,16 @@
 
       const mount = document.getElementById('three-mount');
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x0b1222);
-      scene.fog = new THREE.FogExp2(0x0b1222, 0.00055);
+      const initNight = document.documentElement.dataset.theme === 'night';
+      const bgHex = initNight ? 0x111824 : 0xe8eef5;
+      scene.background = new THREE.Color(bgHex);
+      scene.fog = new THREE.FogExp2(bgHex, initNight ? 0.00055 : 0.00035);
+      window._applySceneTheme = (theme) => {
+        const isNight = theme === 'night';
+        const c = isNight ? 0x111824 : 0xe8eef5;
+        scene.background = new THREE.Color(c);
+        scene.fog = new THREE.FogExp2(c, isNight ? 0.00055 : 0.00035);
+      };
 
       const camera = new THREE.PerspectiveCamera(38, mount.clientWidth / mount.clientHeight, 1, 3000);
       function getFitScale() {
@@ -1256,7 +1323,7 @@
             if (running) toggleRun(); // 暂停自动流程，切换为手动点选定位
             activeWell = w;
             manualTargetDeg = (w - 1) * 36;
-            updateStatusHUD(`🎯 手动点击 -> 旋转至 #${String(w).padStart(2,'0')} 孔 (${manualTargetDeg.toFixed(1)}°)`);
+            updateStatusHUD(`手动点击 -> 旋转至 #${String(w).padStart(2,'0')} 孔 (${manualTargetDeg.toFixed(1)}°)`);
           }
         }
       });
@@ -1327,6 +1394,27 @@
       }
       requestAnimationFrame(animate);
     }
+
+    if (window.self !== window.top) document.body.classList.add('embedded');
+    function applySimTheme(theme) {
+      const t = theme === 'night' ? 'night' : 'day';
+      document.documentElement.dataset.theme = t;
+      if (window._applySceneTheme) window._applySceneTheme(t);
+    }
+    (function initSimTheme() {
+      let t = 'day';
+      try {
+        if (window.parent && window.parent !== window && window.parent.document && window.parent.document.documentElement.dataset.theme) {
+          t = window.parent.document.documentElement.dataset.theme;
+        } else {
+          t = localStorage.getItem('sushi_temp_theme') || localStorage.getItem('sushi_exe_theme') || 'day';
+        }
+      } catch (_) {}
+      applySimTheme(t);
+    })();
+    window.addEventListener('message', (ev) => {
+      if (ev.data && ev.data.type === 'setTheme') applySimTheme(ev.data.theme);
+    });
 
     resetSim();
     initThreeScene();

@@ -356,6 +356,10 @@
     themeSelect.addEventListener('change', () => {
       document.documentElement.dataset.theme = themeSelect.value;
       localStorage.setItem('sushi_temp_theme', themeSelect.value);
+      const simFrame = document.getElementById('sim-iframe');
+      if (simFrame && simFrame.contentWindow) {
+        simFrame.contentWindow.postMessage({ type: 'setTheme', theme: themeSelect.value }, '*');
+      }
     });
   </script>
   <script type="module" src="./app.js"></script>
