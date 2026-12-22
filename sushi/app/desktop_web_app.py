@@ -344,25 +344,25 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           <div class="row"><button class="btn-blue" onclick="apiCall('/api/dispense', {volume_ml: 1.0, suck_back: false})"><svg class="icon" aria-hidden="true"><use href="#drop"/></svg> 标定出液 1.0 mL (关闭回吸)</button></div>
           <div class="row">
             <span style="width:155px;color:var(--muted);">液体密度 ρ (g/mL):</span>
-            <input id="cal-density" type="number" step="0.001" min="0.1" max="5" value="1.0000" style="width:105px;" />
+            <input id="cal-density" type="number" step="0.001" min="0.1" max="5" value="1.0000" style="width:105px;" onchange="saveLiquidPreset(true)" />
             <span style="color:var(--muted);font-size:12px;">泵速 (°/s):</span>
-            <input id="cal-speed" type="number" step="30" min="60" max="1440" value="720" style="width:82px;" />
+            <input id="cal-speed" type="number" step="30" min="60" max="1440" value="720" style="width:82px;" onchange="saveLiquidPreset(true)" />
           </div>
           <div class="row">
             <span style="width:155px;color:var(--muted);">防挂滴回吸 (mL):</span>
-            <input id="cal-suck" type="number" step="0.05" min="0" max="1" value="0.1" style="width:105px;" />
+            <input id="cal-suck" type="number" step="0.05" min="0" max="1" value="0.1" style="width:105px;" onchange="saveLiquidPreset(true)" />
             <span style="color:var(--muted);font-size:12px;">静置 (s):</span>
-            <input id="cal-drip" type="number" step="0.1" min="0" max="10" value="1.0" style="width:82px;" />
+            <input id="cal-drip" type="number" step="0.1" min="0" max="10" value="1.0" style="width:82px;" onchange="saveLiquidPreset(true)" />
           </div>
           <div class="row">
             <span style="width:155px;color:var(--muted);">当前 revs_per_ml:</span>
-            <input id="cal-revs" type="number" step="0.0001" value="19.2409" style="width:105px;" />
-            <button onclick="saveLiquidPreset()"><svg class="icon" aria-hidden="true"><use href="#save"/></svg> 保存配方参数</button>
+            <input id="cal-revs" type="number" step="0.0001" value="19.2409" style="width:105px;" onchange="saveLiquidPreset(true)" />
+            <span style="color:var(--muted);font-size:11.5px;">（以上参数修改后自动保存）</span>
           </div>
           <div class="row">
             <span style="width:155px;color:var(--muted);">天平实测质量 m (g):</span>
             <input id="cal-mass" type="number" step="0.0001" placeholder="如 1.0000" style="width:105px;" />
-            <button class="btn-blue" onclick="applyCalibration()">计算并保存到配方</button>
+            <button class="btn-blue" onclick="applyCalibration()">计算并保存</button>
           </div>
         </div>
 
@@ -512,7 +512,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       }
     }
 
-    async function saveLiquidPreset() {
+    async function saveLiquidPreset(silent = false) {
       const r = await apiCall('/api/save_liquid', {
         key: activeLiquid,
         density: Number($('cal-density').value) || 1.0,
@@ -524,7 +524,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       if (r && r.ok) {
         liquidPresets = r.liquids;
         renderLiquidSelects();
-        alert(`已保存配方「${liquidPresets[activeLiquid].name}」的参数！`);
+        if (!silent) alert(`已保存配方「${liquidPresets[activeLiquid].name}」的参数！`);
       }
     }
 
@@ -983,7 +983,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     }
 
     async function applyCalibration() {
-      const m = Number($('cal-mass').value);
+      const rawMass = String($('cal-mass').value || '').trim();
+      if (!rawMass) {
+        await saveLiquidPreset(false);
+        return;
+      }
+      const m = Number(rawMass);
       const density = Number($('cal-density').value) || 1.0;
       if (!m || m <= 0) { alert('请输入大于 0 的天平实测质量 m (g)'); return; }
       if (!density || density <= 0) { alert('请输入大于 0 的液体密度 ρ (g/mL)'); return; }

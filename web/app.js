@@ -110,7 +110,7 @@ window.selectLiquid = (key) => {
   log(`已切换液体配方：${p.name}（ρ=${p.density} g/mL, revs=${p.revsPerMl}, 泵速=${p.pumpSpeed}°/s, 回吸=${p.suckBackMl}mL）`);
 };
 
-window.saveLiquidPreset = () => {
+window.saveLiquidPreset = (silent = false) => {
   const p = cfg.liquidPresets[cfg.activeLiquid];
   p.density = Number($('cal-density')?.value) || 1.0;
   p.pumpSpeed = Number($('cal-speed')?.value) || 720;
@@ -120,7 +120,7 @@ window.saveLiquidPreset = () => {
   applyLiquidToRuntime(cfg.activeLiquid);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
   log(`已保存配方 [${p.name}]：ρ=${p.density}, revs=${p.revsPerMl}, 泵速=${p.pumpSpeed}°/s, 回吸=${p.suckBackMl}mL, 静置=${p.dripWaitSec}s`);
-  alert(`已保存配方「${p.name}」的参数！`);
+  if (!silent) alert(`已保存配方「${p.name}」的参数！`);
 };
 
 function saveSettings() {
@@ -753,8 +753,13 @@ window.importParamsJson = async (e) => {
 window.applyCalibration = () => {
   const oldR = Number($('cal-revs').value);
   const density = Number($('cal-density')?.value) || 1.0;
-  const m = Number($('cal-mass').value);
-  if (!m || m <= 0) { alert('请先输入大于 0 的天平实测质量 m (g)。'); return; }
+  const rawMass = String($('cal-mass').value || '').trim();
+  if (!rawMass) {
+    window.saveLiquidPreset(false);
+    return;
+  }
+  const m = Number(rawMass);
+  if (!m || m <= 0) { alert('请输入大于 0 的天平实测质量 m (g)。'); return; }
   if (!density || density <= 0) { alert('请输入大于 0 的液体密度 ρ (g/mL)。'); return; }
   const volReal = m / density;
   const newR = Number((oldR / volReal).toFixed(4));
