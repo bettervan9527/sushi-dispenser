@@ -652,6 +652,104 @@ window.exportCalibCsv = () => {
   log(`已导出 ${rows.length} 条标定记录至 calibration_history_${today}.csv`);
 };
 
+window.toggleMenu = (id, ev) => {
+  if (ev) ev.stopPropagation();
+  document.querySelectorAll('.menu-pop').forEach(m => {
+    if (m.id === id) m.classList.toggle('hidden');
+    else m.classList.add('hidden');
+  });
+};
+window.closeMenus = () => {
+  document.querySelectorAll('.menu-pop').forEach(m => m.classList.add('hidden'));
+};
+document.addEventListener('click', () => window.closeMenus());
+
+window.importCalibCsv = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const text = (await file.text()).replace(/^\uFEFF/, '');
+  const lines = text.trim().split(/\r?\n/).slice(1);
+  let added = 0;
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    const cols = line.split(',').map(s => s.trim().replace(/^"|"$/g, ''));
+    if (cols.length < 9) continue;
+    const [, time, liquidName, density, oldRevs, massG, volReal, errPct, newRevs] = cols;
+    const matchedKey = Object.keys(cfg.liquidPresets).find(k => cfg.liquidPresets[k].name === liquidName) || cfg.activeLiquid;
+    calibHistory.push({
+      time: time || fmtDateTime(),
+      liquidKey: matchedKey,
+      liquidName: liquidName || cfg.liquidPresets[matchedKey].name,
+      density: Number(density) || 1.0,
+      oldRevs: Number(oldRevs) || 0,
+      massG: Number(massG) || 0,
+      volReal: Number(volReal) || 0,
+      errPct: Number(errPct) || 0,
+      newRevs: Number(newRevs) || 0,
+    });
+    added++;
+  }
+  saveCalibHistory();
+  renderCalibHistory();
+  log(`已导入 ${added} 条标定记录 (${file.name})`);
+  alert(`已成功导入 ${added} 条标定历史记录！`);
+};
+
+window.exportParamsJson = () => {
+  const payload = {
+    version: 1,
+    exportedAt: fmtDateTime(),
+    numWells: cfg.numWells,
+    diskSpeed: cfg.diskSpeed,
+    offset: cfg.offset,
+    activeLiquid: cfg.activeLiquid,
+    liquidPresets: cfg.liquidPresets,
+  };
+  const today = new Date().toISOString().slice(0, 10);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' }));
+  a.download = `sushi_params_${today}.json`;
+  a.click();
+  log(`已导出液体与系统参数至 sushi_params_${today}.json`);
+};
+
+window.importParamsJson = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.liquidPresets && typeof data.liquidPresets === 'object') {
+      Object.keys(cfg.liquidPresets).forEach(k => {
+        if (data.liquidPresets[k]) {
+          const src = data.liquidPresets[k];
+          cfg.liquidPresets[k] = {
+            ...cfg.liquidPresets[k],
+            name: src.name ?? cfg.liquidPresets[k].name,
+            density: Number(src.density ?? cfg.liquidPresets[k].density),
+            revsPerMl: Number(src.revsPerMl ?? src.revs_per_ml ?? cfg.liquidPresets[k].revsPerMl),
+            pumpSpeed: Number(src.pumpSpeed ?? src.pump_speed ?? cfg.liquidPresets[k].pumpSpeed),
+            suckBackMl: Number(src.suckBackMl ?? src.suck_back_ml ?? cfg.liquidPresets[k].suckBackMl),
+            dripWaitSec: Number(src.dripWaitSec ?? src.drip_wait_sec ?? cfg.liquidPresets[k].dripWaitSec),
+          };
+        }
+      });
+    }
+    if (data.activeLiquid && cfg.liquidPresets[data.activeLiquid]) cfg.activeLiquid = data.activeLiquid;
+    if (data.numWells === 10 || data.numWells === 12) window.setNumWells(data.numWells);
+    if (data.diskSpeed) cfg.diskSpeed = Number(data.diskSpeed);
+    if (data.offset !== undefined) cfg.offset = Number(data.offset);
+    applyLiquidToRuntime(cfg.activeLiquid);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+    hydrateInputs();
+    log(`已导入参数配方文件：${file.name}`);
+    alert('已成功导入参数与液体配方并生效！');
+  } catch (err) {
+    alert(`参数文件格式无效：${err.message}`);
+  }
+};
+
 window.applyCalibration = () => {
   const oldR = Number($('cal-revs').value);
   const density = Number($('cal-density')?.value) || 1.0;

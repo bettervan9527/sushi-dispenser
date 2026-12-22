@@ -117,6 +117,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     .w-ring,#disk-svg > circle {fill:var(--card);stroke:var(--offline)}
     .w-ring[stroke-width="3.5"] {fill:var(--brand);stroke:var(--blue)}
     :root:not([data-theme="night"]) [id^="tsk-st-"] {color:var(--ink) !important}
+    .menu-wrap {position:relative;display:inline-flex}
+    .menu-pop {position:absolute;top:calc(100% + 6px);right:0;min-width:196px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.15);padding:5px;z-index:40;display:flex;flex-direction:column;gap:2px}
+    .menu-pop.hidden {display:none}
+    .menu-item {display:flex;align-items:center;gap:7px;width:100%;text-align:left;border:0;border-radius:7px;background:transparent;padding:7px 10px;font-size:12px;font-weight:550;color:var(--ink)}
+    .menu-item:hover {background:var(--pill);color:var(--blue);border-color:transparent}
+    .menu-sep {height:1px;background:var(--line);margin:4px 6px}
   </style>
 </head>
 <body>
@@ -136,6 +142,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   <symbol id="download" viewBox="0 0 24 24"><path d="M12 4v11m-4-4 4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
   <symbol id="save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5zM8 3v6h7V3M8 21v-7h8v7"/></symbol>
   <symbol id="extlink" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="swap" viewBox="0 0 24 24"><path d="M7 11V4m-3 3 3-3 3 3M17 13v7m-3-3 3 3 3-3"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 </defs></svg>
 
   <header>
@@ -279,8 +287,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           <h2><svg class="icon" aria-hidden="true"><use href="#list"/></svg> <span id="batch-title" style="font-size:inherit;font-weight:700;color:var(--ink);">批量分液任务表（2~12 号样品瓶，单瓶安全上限 3.0 mL）</span></h2>
           <div class="row">
             <input id="csv-file-input" type="file" accept=".csv" class="hidden" onchange="importCsvFile(event)" />
-            <button onclick="document.getElementById('csv-file-input').click()"><svg class="icon" aria-hidden="true"><use href="#upload"/></svg> 导入 CSV</button>
-            <button onclick="saveTasks()"><svg class="icon" aria-hidden="true"><use href="#save"/></svg> 保存到 task.csv</button>
+            <div class="menu-wrap">
+              <button onclick="toggleMenu('menu-batch-io', event)"><svg class="icon" aria-hidden="true"><use href="#swap"/></svg> 导入 / 导出 <svg class="icon" style="width:13px;height:13px;" aria-hidden="true"><use href="#chevron"/></svg></button>
+              <div id="menu-batch-io" class="menu-pop hidden">
+                <button class="menu-item" onclick="closeMenus();document.getElementById('csv-file-input').click()"><svg class="icon" aria-hidden="true"><use href="#upload"/></svg> 导入分液任务 (.csv)</button>
+                <button class="menu-item" onclick="closeMenus();saveTasks()"><svg class="icon" aria-hidden="true"><use href="#save"/></svg> 保存到本地 task.csv</button>
+                <button class="menu-item" onclick="closeMenus();exportTasksCsv()"><svg class="icon" aria-hidden="true"><use href="#download"/></svg> 导出下载 task.csv</button>
+              </div>
+            </div>
             <button onclick="fillGradient()"><svg class="icon" aria-hidden="true"><use href="#bolt"/></svg> 等差填充 (0.5~2.5mL)</button>
             <button class="btn-blue" onclick="runBatchTasks()">▶ 启动批量分液</button>
           </div>
@@ -377,7 +391,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               <option value="current">仅当前液体</option>
               <option value="all">全部液体</option>
             </select>
-            <button onclick="exportCalibCsv()"><svg class="icon" aria-hidden="true"><use href="#download"/></svg> 导出标定 CSV</button>
+            <input id="calib-csv-input" type="file" accept=".csv" class="hidden" onchange="importCalibCsv(event)" />
+            <input id="params-json-input" type="file" accept=".json" class="hidden" onchange="importParamsJson(event)" />
+            <div class="menu-wrap">
+              <button onclick="toggleMenu('menu-calib-io', event)"><svg class="icon" aria-hidden="true"><use href="#swap"/></svg> 导入 / 导出 <svg class="icon" style="width:13px;height:13px;" aria-hidden="true"><use href="#chevron"/></svg></button>
+              <div id="menu-calib-io" class="menu-pop hidden">
+                <button class="menu-item" onclick="closeMenus();exportCalibCsv()"><svg class="icon" aria-hidden="true"><use href="#download"/></svg> 导出标定历史 (.csv)</button>
+                <button class="menu-item" onclick="closeMenus();document.getElementById('calib-csv-input').click()"><svg class="icon" aria-hidden="true"><use href="#upload"/></svg> 导入标定历史 (.csv)</button>
+                <div class="menu-sep"></div>
+                <button class="menu-item" onclick="closeMenus();exportParamsJson()"><svg class="icon" aria-hidden="true"><use href="#download"/></svg> 导出参数配方 (.json)</button>
+                <button class="menu-item" onclick="closeMenus();document.getElementById('params-json-input').click()"><svg class="icon" aria-hidden="true"><use href="#upload"/></svg> 导入参数配方 (.json)</button>
+              </div>
+            </div>
             <button class="btn-red" onclick="clearCalibHistory()">清空记录</button>
           </div>
         </div>
@@ -865,6 +890,92 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
       a.download = `calibration_history_${today}.csv`;
       a.click();
+    }
+
+    function toggleMenu(id, ev) {
+      if (ev) ev.stopPropagation();
+      document.querySelectorAll('.menu-pop').forEach(m => {
+        if (m.id === id) m.classList.toggle('hidden');
+        else m.classList.add('hidden');
+      });
+    }
+    function closeMenus() {
+      document.querySelectorAll('.menu-pop').forEach(m => m.classList.add('hidden'));
+    }
+    document.addEventListener('click', closeMenus);
+
+    function exportTasksCsv() {
+      const csv = 'well,volume_ml,wait_sec\n' + tasks.map(t => `${t.well},${t.volume_ml},${t.wait_sec}`).join('\n') + '\n';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'task.csv';
+      a.click();
+    }
+
+    async function importCalibCsv(e) {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      const text = (await file.text()).replace(/^\uFEFF/, '');
+      const lines = text.trim().split(/\r?\n/).slice(1);
+      const records = [];
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const cols = line.split(',').map(s => s.trim().replace(/^"|"$/g, ''));
+        if (cols.length < 9) continue;
+        const [, time, liquidName, density, oldRevs, massG, volReal, errPct, newRevs] = cols;
+        const matchedKey = Object.keys(liquidPresets).find(k => liquidPresets[k].name === liquidName) || activeLiquid;
+        records.push({
+          time,
+          liquidKey: matchedKey,
+          liquidName: liquidName || (liquidPresets[matchedKey] ? liquidPresets[matchedKey].name : ''),
+          density: Number(density) || 1.0,
+          oldRevs: Number(oldRevs) || 0,
+          massG: Number(massG) || 0,
+          volReal: Number(volReal) || 0,
+          errPct: Number(errPct) || 0,
+          newRevs: Number(newRevs) || 0,
+        });
+      }
+      const r = await apiCall('/api/import_calib', { records });
+      if (r && r.ok) {
+        calibHistory = r.calib_history || [];
+        renderCalibHistory();
+        alert(`已成功导入 ${r.added} 条标定记录并写入 calibration_history.csv！`);
+      }
+    }
+
+    function exportParamsJson() {
+      const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        numWells,
+        diskSpeed: Number($('d-speed').value) || 30,
+        offset: Number($('d-offset').value) || 0,
+        activeLiquid,
+        liquidPresets,
+      };
+      const today = new Date().toISOString().slice(0, 10);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' }));
+      a.download = `sushi_params_${today}.json`;
+      a.click();
+    }
+
+    async function importParamsJson(e) {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        const r = await apiCall('/api/import_params', data);
+        if (r && r.ok) {
+          await refreshPorts();
+          alert('已成功导入参数与液体配方，并写入 config.yaml 与 liquids.json！');
+        }
+      } catch (err) {
+        alert('参数文件格式无效：' + err.message);
+      }
     }
 
     async function applyCalibration() {
@@ -1482,6 +1593,51 @@ def launch_desktop_app(edition: str = "lite") -> None:
                     save_calib_csv()
                     ctrl.log("已清空标定历史记录并同步更新 calibration_history.csv。")
                     self._json({"ok": True, "calib_history": calib_history})
+                elif path == "/api/import_calib":
+                    recs = b.get("records") or []
+                    added = 0
+                    for r in recs:
+                        if not isinstance(r, dict):
+                            continue
+                        calib_history.append({
+                            "time": str(r.get("time") or datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+                            "liquidKey": str(r.get("liquidKey") or liquid_store["active"]),
+                            "liquidName": str(r.get("liquidName") or ""),
+                            "density": round(float(r.get("density", 1.0)), 4),
+                            "oldRevs": round(float(r.get("oldRevs", 0.0)), 4),
+                            "massG": round(float(r.get("massG", 0.0)), 4),
+                            "volReal": round(float(r.get("volReal", 0.0)), 4),
+                            "errPct": round(float(r.get("errPct", 0.0)), 2),
+                            "newRevs": round(float(r.get("newRevs", 0.0)), 4),
+                        })
+                        added += 1
+                    save_calib_csv()
+                    ctrl.log(f"已导入 {added} 条标定记录并写入 calibration_history.csv。")
+                    self._json({"ok": True, "added": added, "calib_history": calib_history})
+                elif path == "/api/import_params":
+                    lp = b.get("liquidPresets") or b.get("presets") or {}
+                    if isinstance(lp, dict):
+                        for k, cur_p in liquid_store["presets"].items():
+                            src = lp.get(k)
+                            if isinstance(src, dict):
+                                cur_p["name"] = str(src.get("name", cur_p["name"]))
+                                cur_p["density"] = max(0.05, float(src.get("density", cur_p["density"])))
+                                cur_p["revs_per_ml"] = max(0.1, float(src.get("revs_per_ml", src.get("revsPerMl", cur_p["revs_per_ml"]))))
+                                cur_p["pump_speed"] = max(30.0, float(src.get("pump_speed", src.get("pumpSpeed", cur_p["pump_speed"]))))
+                                cur_p["suck_back_ml"] = max(0.0, float(src.get("suck_back_ml", src.get("suckBackMl", cur_p["suck_back_ml"]))))
+                                cur_p["drip_wait_sec"] = max(0.0, float(src.get("drip_wait_sec", src.get("dripWaitSec", cur_p["drip_wait_sec"]))))
+                    nw = b.get("numWells")
+                    if nw in (10, 12):
+                        ctrl.cfg["turntable"]["num_wells"] = int(nw)
+                        ctrl.cfg["turntable"]["delta_theta"] = round(360.0 / int(nw), 4)
+                    if b.get("diskSpeed") is not None:
+                        ctrl.cfg["turntable"]["speed"] = float(b["diskSpeed"])
+                    if b.get("offset") is not None:
+                        ctrl.cfg["turntable"]["offset"] = float(b["offset"])
+                    ak = str(b.get("activeLiquid") or b.get("active") or liquid_store["active"])
+                    apply_active_liquid(ak, save_files=True)
+                    ctrl.log("已导入外部参数配方文件并写入 config.yaml 与 liquids.json。")
+                    self._json({"ok": True, "active_liquid": liquid_store["active"], "liquids": liquid_store["presets"]})
                 elif path == "/api/change_id":
                     if not ctrl.connected or not ctrl.bus:
                         raise RuntimeError("请先连接串口")

@@ -83,4 +83,10 @@ a {color:var(--blue)}
 .w-ring,#disk-svg > circle {fill:var(--card);stroke:var(--offline)}
 .w-ring[stroke-width="3.5"] {fill:var(--brand);stroke:var(--blue)}
 :root:not([data-theme="night"]) [id^="tsk-st-"] {color:var(--ink) !important}
+.menu-wrap {position:relative;display:inline-flex}
+.menu-pop {position:absolute;top:calc(100% + 6px);right:0;min-width:196px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.15);padding:5px;z-index:40;display:flex;flex-direction:column;gap:2px}
+.menu-pop.hidden {display:none}
+.menu-item {display:flex;align-items:center;gap:7px;width:100%;text-align:left;border:0;border-radius:7px;background:transparent;padding:7px 10px;font-size:12px;font-weight:550;color:var(--ink)}
+.menu-item:hover {background:var(--pill);color:var(--blue);border-color:transparent}
+.menu-sep {height:1px;background:var(--line);margin:4px 6px}
 @media (prefers-reduced-motion:reduce){#web-dial-rotor,.w-lbl{transition:none}}

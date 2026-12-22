@@ -30,6 +30,8 @@
   <symbol id="download" viewBox="0 0 24 24"><path d="M12 4v11m-4-4 4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
   <symbol id="save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5zM8 3v6h7V3M8 21v-7h8v7"/></symbol>
   <symbol id="extlink" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="swap" viewBox="0 0 24 24"><path d="M7 11V4m-3 3 3-3 3 3M17 13v7m-3-3 3 3 3-3"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 </defs></svg>
   <header>
     <div class="brand">
@@ -172,8 +174,13 @@
           <h2><svg class="icon" aria-hidden="true"><use href="#list"/></svg> <span id="batch-title">批量分液任务表（2~10 号样品瓶，单瓶安全上限 3.0 mL）</span></h2>
           <div class="row">
             <input id="csv-file-input" type="file" accept=".csv" class="hidden" onchange="importCsvFile(event)" />
-            <button onclick="document.getElementById('csv-file-input').click()"><svg class="icon" aria-hidden="true"><use href="#upload"/></svg> 导入 CSV</button>
-            <button onclick="exportCsvFile()"><svg class="icon" aria-hidden="true"><use href="#download"/></svg> 导出 task.csv</button>
+            <div class="menu-wrap">
+              <button onclick="toggleMenu('menu-batch-io', event)"><svg class="icon" aria-hidden="true"><use href="#swap"/></svg> 导入 / 导出 <svg class="icon" style="width:13px;height:13px;" aria-hidden="true"><use href="#chevron"/></svg></button>
+              <div id="menu-batch-io" class="menu-pop hidden">
+                <button class="menu-item" onclick="closeMenus();document.getElementById('csv-file-input').click()"><svg class="icon" aria-hidden="true"><use href="#upload"/></svg> 导入分液任务 (.csv)</button>
+                <button class="menu-item" onclick="closeMenus();exportCsvFile()"><svg class="icon" aria-hidden="true"><use href="#download"/></svg> 导出分液任务 (task.csv)</button>
+              </div>
+            </div>
             <button onclick="fillGradient()"><svg class="icon" aria-hidden="true"><use href="#bolt"/></svg> 等差填充 (0.5~2.5mL)</button>
             <button class="btn-green" onclick="runBatchTasks()">▶ 启动批量分液</button>
           </div>
@@ -270,7 +277,18 @@
               <option value="current">仅当前液体</option>
               <option value="all">全部液体</option>
             </select>
-            <button onclick="exportCalibCsv()"><svg class="icon" aria-hidden="true"><use href="#download"/></svg> 导出标定 CSV</button>
+            <input id="calib-csv-input" type="file" accept=".csv" class="hidden" onchange="importCalibCsv(event)" />
+            <input id="params-json-input" type="file" accept=".json" class="hidden" onchange="importParamsJson(event)" />
+            <div class="menu-wrap">
+              <button onclick="toggleMenu('menu-calib-io', event)"><svg class="icon" aria-hidden="true"><use href="#swap"/></svg> 导入 / 导出 <svg class="icon" style="width:13px;height:13px;" aria-hidden="true"><use href="#chevron"/></svg></button>
+              <div id="menu-calib-io" class="menu-pop hidden">
+                <button class="menu-item" onclick="closeMenus();exportCalibCsv()"><svg class="icon" aria-hidden="true"><use href="#download"/></svg> 导出标定历史 (.csv)</button>
+                <button class="menu-item" onclick="closeMenus();document.getElementById('calib-csv-input').click()"><svg class="icon" aria-hidden="true"><use href="#upload"/></svg> 导入标定历史 (.csv)</button>
+                <div class="menu-sep"></div>
+                <button class="menu-item" onclick="closeMenus();exportParamsJson()"><svg class="icon" aria-hidden="true"><use href="#download"/></svg> 导出参数配方 (.json)</button>
+                <button class="menu-item" onclick="closeMenus();document.getElementById('params-json-input').click()"><svg class="icon" aria-hidden="true"><use href="#upload"/></svg> 导入参数配方 (.json)</button>
+              </div>
+            </div>
             <button class="btn-red" onclick="clearCalibHistory()">清空记录</button>
           </div>
         </div>
