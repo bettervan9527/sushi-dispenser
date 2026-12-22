@@ -132,6 +132,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   <symbol id="log" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5"/></symbol>
   <symbol id="layers" viewBox="0 0 24 24"><path d="m2 9 10-6 10 6-10 6z" fill="currentColor" stroke="none"/><path d="m5 13 7 4 7-4v4l-7 4-7-4z" fill="currentColor" stroke="none"/></symbol>
   <symbol id="wrench" viewBox="0 0 24 24"><path d="M14 7a5 5 0 0 0-7-4l3 3-1 3-3 1-3-3a5 5 0 0 0 7 7l7 7a2.8 2.8 0 0 0 4-4l-7-7a5 5 0 0 0 0-3Z"/></symbol>
+  <symbol id="upload" viewBox="0 0 24 24"><path d="M12 15V4m-4 4 4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 4v11m-4-4 4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+  <symbol id="save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5zM8 3v6h7V3M8 21v-7h8v7"/></symbol>
+  <symbol id="extlink" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
 </defs></svg>
 
   <header>
@@ -275,8 +279,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           <h2><svg class="icon" aria-hidden="true"><use href="#list"/></svg> <span id="batch-title" style="font-size:inherit;font-weight:700;color:var(--ink);">批量分液任务表（2~12 号样品瓶，单瓶安全上限 3.0 mL）</span></h2>
           <div class="row">
             <input id="csv-file-input" type="file" accept=".csv" class="hidden" onchange="importCsvFile(event)" />
-            <button onclick="document.getElementById('csv-file-input').click()">📂 导入 CSV</button>
-            <button onclick="saveTasks()">💾 保存到 task.csv</button>
+            <button onclick="document.getElementById('csv-file-input').click()"><svg class="icon" aria-hidden="true"><use href="#upload"/></svg> 导入 CSV</button>
+            <button onclick="saveTasks()"><svg class="icon" aria-hidden="true"><use href="#save"/></svg> 保存到 task.csv</button>
             <button onclick="fillGradient()"><svg class="icon" aria-hidden="true"><use href="#bolt"/></svg> 等差填充 (0.5~2.5mL)</button>
             <button class="btn-blue" onclick="runBatchTasks()">▶ 启动批量分液</button>
           </div>
@@ -307,7 +311,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div class="row"><span style="width:200px;color:var(--muted);">1 号孔角度微调 offset (°):</span><input id="d-offset" type="number" step="0.5" value="0" style="width:110px;" /></div>
         <div class="row" style="margin-top:6px;">
           <button class="btn-blue" onclick="runTurntableDemo()">▶ 启动转盘独立演示</button>
-          <button onclick="saveDiskCfg()">💾 保存到 config.yaml</button>
+          <button onclick="saveDiskCfg()"><svg class="icon" aria-hidden="true"><use href="#save"/></svg> 保存到 config.yaml</button>
         </div>
       </div>
     </section>
@@ -339,7 +343,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           <div class="row">
             <span style="width:155px;color:var(--muted);">当前 revs_per_ml:</span>
             <input id="cal-revs" type="number" step="0.0001" value="19.2409" style="width:105px;" />
-            <button onclick="saveLiquidPreset()">💾 保存配方参数</button>
+            <button onclick="saveLiquidPreset()"><svg class="icon" aria-hidden="true"><use href="#save"/></svg> 保存配方参数</button>
           </div>
           <div class="row">
             <span style="width:155px;color:var(--muted);">天平实测质量 m (g):</span>
@@ -373,7 +377,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               <option value="current">仅当前液体</option>
               <option value="all">全部液体</option>
             </select>
-            <button onclick="exportCalibCsv()">📥 导出标定 CSV</button>
+            <button onclick="exportCalibCsv()"><svg class="icon" aria-hidden="true"><use href="#download"/></svg> 导出标定 CSV</button>
             <button class="btn-red" onclick="clearCalibHistory()">清空记录</button>
           </div>
         </div>
@@ -409,7 +413,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <section id="tab-sim3d" class="tab-pane hidden">
       <div class="row" style="margin-bottom:8px;justify-content:space-between;">
         <span style="font-size:12.5px;color:var(--muted);">内嵌 Three.js 3D 运行仿真与 2D 接线原理图</span>
-        <a href="./sim3d.html" target="_blank" rel="noopener noreferrer" style="color:var(--blue);font-size:12.5px;text-decoration:none;font-weight:600;">🔗 新窗口全屏打开 3D 仿真</a>
+        <a href="./sim3d.html" target="_blank" rel="noopener noreferrer" style="color:var(--blue);font-size:12.5px;text-decoration:none;font-weight:600;display:inline-flex;align-items:center;gap:4px;"><svg class="icon" aria-hidden="true"><use href="#extlink"/></svg> 新窗口全屏打开 3D 仿真</a>
       </div>
       <iframe id="sim-iframe" class="sim-frame" data-src="./sim3d.html" title="3D 运行仿真"></iframe>
     </section>
@@ -421,7 +425,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           <h2><svg class="icon" aria-hidden="true"><use href="#log"/></svg> 原始 Modbus-RTU 通信与事件日志</h2>
           <div class="row">
             <button onclick="apiCall('/api/clear_logs')">清空日志</button>
-            <button class="btn-blue" onclick="exportLogs()">💾 导出 .txt</button>
+            <button class="btn-blue" onclick="exportLogs()"><svg class="icon" aria-hidden="true"><use href="#download"/></svg> 导出 .txt</button>
           </div>
         </div>
         <div id="log-box"></div>
