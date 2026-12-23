@@ -181,7 +181,34 @@
                 <button class="menu-item" onclick="closeMenus();exportCsvFile()"><svg class="icon" aria-hidden="true"><use href="#download"/></svg> 导出分液任务 (task.csv)</button>
               </div>
             </div>
-            <button onclick="fillGradient()"><svg class="icon" aria-hidden="true"><use href="#bolt"/></svg> 等差填充 (0.5~2.5mL)</button>
+            <div class="menu-wrap">
+              <button onclick="toggleMenu('menu-batch-fill', event)"><svg class="icon" aria-hidden="true"><use href="#bolt"/></svg> 批量填充 <svg class="icon" style="width:13px;height:13px;" aria-hidden="true"><use href="#chevron"/></svg></button>
+              <div id="menu-batch-fill" class="menu-pop hidden" style="min-width:236px;" onclick="event.stopPropagation()">
+                <div style="padding:6px 8px;display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:var(--muted);">
+                  <div style="display:flex;align-items:center;gap:5px;">
+                    <span>范围</span>
+                    <input id="fill-start" type="number" step="0.1" min="0" max="3" value="0.5" style="width:58px;padding:3px 6px;font-size:11.5px;" />
+                    <span>~</span>
+                    <input id="fill-end" type="number" step="0.1" min="0" max="3" value="2.5" style="width:58px;padding:3px 6px;font-size:11.5px;" />
+                    <span>mL</span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:5px;">
+                    <span>孔后等待</span>
+                    <input id="fill-wait" type="number" step="0.1" min="0" value="0.5" style="width:58px;padding:3px 6px;font-size:11.5px;" />
+                    <span>s</span>
+                  </div>
+                </div>
+                <div class="menu-sep"></div>
+                <button class="menu-item" onclick="applyFillAlgo('uniform')">统一等量填充（全填起始值）</button>
+                <button class="menu-item" onclick="applyFillAlgo('linear_asc')">等差递增梯度（起始 → 结束）</button>
+                <button class="menu-item" onclick="applyFillAlgo('linear_desc')">等差递减梯度（结束 → 起始）</button>
+                <button class="menu-item" onclick="applyFillAlgo('geometric')">等比梯度填充（倍增曲线）</button>
+                <button class="menu-item" onclick="applyFillAlgo('triplicate')">三平行分组梯度（每3孔一组）</button>
+                <div class="menu-sep"></div>
+                <button class="menu-item" onclick="applyFillAlgo('reverse')">翻转当前体积顺序</button>
+                <button class="menu-item" onclick="applyFillAlgo('zero')">全部清零（0 mL）</button>
+              </div>
+            </div>
             <button class="btn-green" onclick="runBatchTasks()">▶ 启动批量分液</button>
           </div>
         </div>

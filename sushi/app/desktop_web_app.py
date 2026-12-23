@@ -295,7 +295,34 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 <button class="menu-item" onclick="closeMenus();exportTasksCsv()"><svg class="icon" aria-hidden="true"><use href="#download"/></svg> 导出下载 task.csv</button>
               </div>
             </div>
-            <button onclick="fillGradient()"><svg class="icon" aria-hidden="true"><use href="#bolt"/></svg> 等差填充 (0.5~2.5mL)</button>
+            <div class="menu-wrap">
+              <button onclick="toggleMenu('menu-batch-fill', event)"><svg class="icon" aria-hidden="true"><use href="#bolt"/></svg> 批量填充 <svg class="icon" style="width:13px;height:13px;" aria-hidden="true"><use href="#chevron"/></svg></button>
+              <div id="menu-batch-fill" class="menu-pop hidden" style="min-width:236px;" onclick="event.stopPropagation()">
+                <div style="padding:6px 8px;display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:var(--muted);">
+                  <div style="display:flex;align-items:center;gap:5px;">
+                    <span>范围</span>
+                    <input id="fill-start" type="number" step="0.1" min="0" max="3" value="0.5" style="width:58px;padding:3px 6px;font-size:11.5px;" />
+                    <span>~</span>
+                    <input id="fill-end" type="number" step="0.1" min="0" max="3" value="2.5" style="width:58px;padding:3px 6px;font-size:11.5px;" />
+                    <span>mL</span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:5px;">
+                    <span>孔后等待</span>
+                    <input id="fill-wait" type="number" step="0.1" min="0" value="0.5" style="width:58px;padding:3px 6px;font-size:11.5px;" />
+                    <span>s</span>
+                  </div>
+                </div>
+                <div class="menu-sep"></div>
+                <button class="menu-item" onclick="applyFillAlgo('uniform')">统一等量填充（全填起始值）</button>
+                <button class="menu-item" onclick="applyFillAlgo('linear_asc')">等差递增梯度（起始 → 结束）</button>
+                <button class="menu-item" onclick="applyFillAlgo('linear_desc')">等差递减梯度（结束 → 起始）</button>
+                <button class="menu-item" onclick="applyFillAlgo('geometric')">等比梯度填充（倍增曲线）</button>
+                <button class="menu-item" onclick="applyFillAlgo('triplicate')">三平行分组梯度（每3孔一组）</button>
+                <div class="menu-sep"></div>
+                <button class="menu-item" onclick="applyFillAlgo('reverse')">翻转当前体积顺序</button>
+                <button class="menu-item" onclick="applyFillAlgo('zero')">全部清零（0 mL）</button>
+              </div>
+            </div>
             <button class="btn-blue" onclick="runBatchTasks()">▶ 启动批量分液</button>
           </div>
         </div>
@@ -766,15 +793,44 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       });
       if (r && r.ok) alert('转盘参数已保存到 config.yaml');
     }
-    function fillGradient() {
+    function applyFillAlgo(algo) {
+      const clamp = (v) => Number(Math.max(0, Math.min(3.0, v)).toFixed(2));
+      const vStart = clamp(Number($('fill-start')?.value ?? 0.5));
+      const vEnd = clamp(Number($('fill-end')?.value ?? 2.5));
+      const waitSec = Math.max(0, Number($('fill-wait')?.value ?? 0.5));
       const cnt = tasks.length;
-      tasks.forEach((t, i) => {
-        t.volume_ml = Number((0.5 + (cnt > 1 ? (i * 2.0) / (cnt - 1) : 0)).toFixed(2));
-        t.wait_sec = 0.5;
-      });
+      if (!cnt) return;
+      if (algo === 'reverse') {
+        const vols = tasks.map(t => t.volume_ml).reverse();
+        tasks.forEach((t, i) => { t.volume_ml = vols[i]; });
+      } else {
+        tasks.forEach((t, i) => {
+          let vol = vStart;
+          if (algo === 'uniform') {
+            vol = vStart;
+          } else if (algo === 'linear_asc') {
+            vol = cnt > 1 ? vStart + ((vEnd - vStart) * i) / (cnt - 1) : vStart;
+          } else if (algo === 'linear_desc') {
+            vol = cnt > 1 ? vEnd + ((vStart - vEnd) * i) / (cnt - 1) : vEnd;
+          } else if (algo === 'geometric') {
+            const s = Math.max(0.05, vStart), e = Math.max(0.05, vEnd);
+            vol = cnt > 1 ? s * Math.pow(e / s, i / (cnt - 1)) : s;
+          } else if (algo === 'triplicate') {
+            const groups = Math.max(1, Math.ceil(cnt / 3));
+            const g = Math.floor(i / 3);
+            vol = groups > 1 ? vStart + ((vEnd - vStart) * g) / (groups - 1) : vStart;
+          } else if (algo === 'zero') {
+            vol = 0;
+          }
+          t.volume_ml = clamp(vol);
+          t.wait_sec = waitSec;
+        });
+      }
       taskStatuses = tasks.map(() => '待命');
       renderBatchTable();
+      closeMenus();
     }
+    function fillGradient() { applyFillAlgo('linear_asc'); }
     async function importCsvFile(e) {
       const file = e.target.files[0]; if (!file) return;
       const text = await file.text();

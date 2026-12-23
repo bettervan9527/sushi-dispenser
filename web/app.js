@@ -505,15 +505,55 @@ window.runBatchTasks = () => runLocked(async () => {
   }
 });
 
-window.fillGradient = () => {
+window.applyFillAlgo = (algo) => {
+  const clamp = (v) => Number(Math.max(0, Math.min(3.0, v)).toFixed(2));
+  const vStart = clamp(Number($('fill-start')?.value ?? 0.5));
+  const vEnd = clamp(Number($('fill-end')?.value ?? 2.5));
+  const waitSec = Math.max(0, Number($('fill-wait')?.value ?? 0.5));
   const cnt = tasks.length;
-  tasks.forEach((t, i) => {
-    t.volume_ml = Number((0.5 + (cnt > 1 ? (i * 2.0) / (cnt - 1) : 0)).toFixed(2));
-    t.wait_sec = 0.5;
-    t.status = '待命';
-  });
+  if (!cnt) return;
+
+  if (algo === 'reverse') {
+    const vols = tasks.map(t => t.volume_ml).reverse();
+    tasks.forEach((t, i) => { t.volume_ml = vols[i]; t.status = '待命'; });
+    log('已翻转当前任务表注液体积顺序。');
+  } else {
+    tasks.forEach((t, i) => {
+      let vol = vStart;
+      if (algo === 'uniform') {
+        vol = vStart;
+      } else if (algo === 'linear_asc') {
+        vol = cnt > 1 ? vStart + ((vEnd - vStart) * i) / (cnt - 1) : vStart;
+      } else if (algo === 'linear_desc') {
+        vol = cnt > 1 ? vEnd + ((vStart - vEnd) * i) / (cnt - 1) : vEnd;
+      } else if (algo === 'geometric') {
+        const s = Math.max(0.05, vStart), e = Math.max(0.05, vEnd);
+        vol = cnt > 1 ? s * Math.pow(e / s, i / (cnt - 1)) : s;
+      } else if (algo === 'triplicate') {
+        const groups = Math.max(1, Math.ceil(cnt / 3));
+        const g = Math.floor(i / 3);
+        vol = groups > 1 ? vStart + ((vEnd - vStart) * g) / (groups - 1) : vStart;
+      } else if (algo === 'zero') {
+        vol = 0;
+      }
+      t.volume_ml = clamp(vol);
+      t.wait_sec = waitSec;
+      t.status = '待命';
+    });
+    const names = {
+      uniform: `统一等量 (${vStart} mL)`,
+      linear_asc: `等差递增 (${vStart}~${vEnd} mL)`,
+      linear_desc: `等差递减 (${vEnd}~${vStart} mL)`,
+      geometric: `等比梯度 (${Math.max(0.05, vStart)}~${Math.max(0.05, vEnd)} mL)`,
+      triplicate: `三平行分组 (${vStart}~${vEnd} mL)`,
+      zero: '全部清零 (0 mL)',
+    };
+    log(`已按「${names[algo] || algo}」填充 ${cnt} 孔任务表。`);
+  }
   renderBatchTable();
+  window.closeMenus();
 };
+window.fillGradient = () => window.applyFillAlgo('linear_asc');
 
 window.importCsvFile = async (e) => {
   const file = e.target.files[0]; if (!file) return;
