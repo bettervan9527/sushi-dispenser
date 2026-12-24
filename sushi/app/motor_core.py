@@ -96,7 +96,7 @@ def load_config_yaml(path: Path) -> Dict:
 def save_config_yaml(path: Path, cfg: Dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [
-        "# cc牌回转寿司(3店) 统一配置文件",
+        "# 环序滴注台(回转寿司) 统一配置文件",
         "bus:",
         f"  port: {cfg['bus']['port']}",
         f"  baudrate: {int(cfg['bus']['baudrate'])}",

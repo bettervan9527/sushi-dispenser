@@ -1,5 +1,5 @@
 """
-Unified Material-3 Desktop Shell for cc牌回转寿司(3店) EXEs (Pro & Lite).
+Unified Material-3 Desktop Shell for 环序滴注台(回转寿司) EXEs (Pro & Lite).
 - Pixel-consistent with https://sushi-dispenser.vagano.cn/ (Day/Night themes, 10/12-well switch)
 - Backed by Win32 ctypes serial (motor_core.SushiAppController, zero pip deps)
 - Bundles sim3d.html for the embedded "3D 仿真与接线图" tab
@@ -150,7 +150,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="brand">
       <div class="logo-badge"><img src="/favicon.svg" alt="🍣" style="width:28px;height:28px;display:block;"/></div>
       <div class="brand-txt">
-        <h1>cc牌回转寿司(3店) · 双电机自动分液控制台</h1>
+        <h1>环序滴注台(回转寿司) · 双电机自动分液控制台</h1>
         <div class="brand-sub">
           <span class="domain-pill">__EDITION_LABEL__</span>
           <span id="conn-badge" class="conn-pill"><i class="conn-dot"></i><span>未连接</span></span>
@@ -1175,7 +1175,7 @@ def _load_asset_bytes(filename: str, fallback: bytes = b"") -> bytes:
     cands += [
         here / filename,
         here.parent.parent / "web" / filename,
-        here.parent.parent / "cc牌回转寿司_双电机系统总览.html" if filename == "sim3d.html" else here / filename,
+        here.parent.parent / "环序滴注台(回转寿司)_双电机系统总览.html" if filename == "sim3d.html" else here / filename,
     ]
     for p in cands:
         if p.exists():
@@ -1205,7 +1205,7 @@ def _make_default_tasks(num_wells: int):
 
 def launch_desktop_app(edition: str = "lite") -> None:
     is_pro = (edition == "pro")
-    title = "cc牌回转寿司(3店) · 双电机自动分液控制台【全能版】" if is_pro else "cc牌回转寿司(3店) · 双电机自动分液控制台【精简版】"
+    title = "环序滴注台(回转寿司) · 双电机自动分液控制台【全能版】" if is_pro else "环序滴注台(回转寿司) · 双电机自动分液控制台【精简版】"
     html_bytes = (
         HTML_TEMPLATE
         .replace("__TITLE__", title)

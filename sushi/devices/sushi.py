@@ -1,5 +1,5 @@
 """
-cc牌回转寿司(3店) 双电机自动分液核心控制模块 (ZDT_X42S Emm5.0 Modbus-RTU)
+环序滴注台(回转寿司) 双电机自动分液核心控制模块 (ZDT_X42S Emm5.0 Modbus-RTU)
 
 整合了底层驱动 (ZDTMotor)、高层编排 (SushiDispenser) 与命令行入口:
   python sushi.py --dry-run            # 干跑校验 task.csv
@@ -416,7 +416,7 @@ class SushiDispenser:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)-7s | %(name)s | %(message)s", datefmt="%H:%M:%S")
-    ap = argparse.ArgumentParser(description="cc牌回转寿司(3店) 双电机分液控制")
+    ap = argparse.ArgumentParser(description="环序滴注台(回转寿司) 双电机分液控制")
     ap.add_argument("--task", default=None, help="分液任务 CSV (默认: sushi/task.csv)")
     ap.add_argument("--port", default=None, help="临时覆盖串口号，例如 COM10")
     ap.add_argument("--preflush", action="store_true", help="分液前在润洗孔预充管路")
