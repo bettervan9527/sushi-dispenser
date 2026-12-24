@@ -1,0 +1,45 @@
+{
+  "active": "water",
+  "presets": {
+    "water": {
+      "name": "实验室自来水 / 纯水",
+      "density": 1.0,
+      "revs_per_ml": 5.0,
+      "pump_speed": 720.0,
+      "suck_back_ml": 0.1,
+      "drip_wait_sec": 1.0
+    },
+    "ethanol": {
+      "name": "无水乙醇 (低表面张力)",
+      "density": 0.789,
+      "revs_per_ml": 19.2409,
+      "pump_speed": 540.0,
+      "suck_back_ml": 0.2,
+      "drip_wait_sec": 1.0
+    },
+    "viscous": {
+      "name": "高黏度液 (甘油/缓冲液)",
+      "density": 1.26,
+      "revs_per_ml": 19.2409,
+      "pump_speed": 240.0,
+      "suck_back_ml": 0.15,
+      "drip_wait_sec": 2.0
+    },
+    "customA": {
+      "name": "自定义试剂 A",
+      "density": 1.0,
+      "revs_per_ml": 19.2409,
+      "pump_speed": 720.0,
+      "suck_back_ml": 0.1,
+      "drip_wait_sec": 1.0
+    },
+    "customB": {
+      "name": "自定义试剂 B",
+      "density": 1.0,
+      "revs_per_ml": 19.2409,
+      "pump_speed": 720.0,
+      "suck_back_ml": 0.1,
+      "drip_wait_sec": 1.0
+    }
+  }
+}

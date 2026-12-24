@@ -1,21 +1,50 @@
-# 🍣 cc牌回转寿司(3店) — 双 ZDT_X42S 自动分液系统
+# 🍣 环序滴注台(回转寿司) · 双电机自动分液控制系统
 
-基于 **2 台张大头 ZDT_X42S 第二代闭环步进电机**（Emm5.0 Modbus-RTU 协议）的 10 孔转盘 + 润泽流体 42 蠕动泵桌面自动分液控制系统，提供 **Web 网页版（Vercel + Web Serial API）**、**Python 脚本 / Notebook**、**Windows 免安装 EXE 源码** 以及 **Three.js 3D 运行仿真**。
+基于单总线 **RS-485 (Modbus-RTU, 115200 bps, 8N1)** 与双 **ZDT_X42S (Emm5.0)** 闭环步进电机（16 细分，3200 脉冲/圈）的实验室自动定量分液系统。提供 **Web Serial 免安装网页控制台**、**Windows 零依赖单文件桌面 EXE** 及 **Python / Jupyter 调试脚本**，内置离线模拟与 **Three.js 3D 运行仿真 / 2D 接线原理图**。
 
-## 目录说明
+- **在线体验（免安装，自带模拟演示）**：https://sushi-dispenser.vagano.cn/
+- **3D 仿真与 2D 接线图直达**：https://sushi-dispenser.vagano.cn/3d
 
-- [`web/`](./web/)：纯静态网页控制台（支持 **精简版 / 全能版** 切换、Web Serial API 浏览器直连串口、离线模拟演示、内嵌 Three.js 3D 仿真），部署到 Vercel 时将 **Root Directory** 设为 `web` 即可，支持绑定 `*.vagano.cn` 自定义域名（详见 [`web/DEPLOY_VERCEL.md`](./web/DEPLOY_VERCEL.md)）。
-- [`sushi/`](./sushi/)：Python 核心驱动、YAML 配置与桌面 GUI 源码：
-  - `sushi/config/config.yaml`：RS485 串口、双电机导程/细分、10 孔坐标与泵标定参数；
-  - `sushi/devices/sushi.py`：精简整合后的 `ZDTMotor` + `SushiDispenser` + 命令行入口；
-  - `sushi/app/`：零依赖 Win32 串口桌面版源码（`motor_core.py`、`gui_lite.py`、`gui_pro.py`）；
-  - `sushi/task.csv`：2~10 号样品瓶分液任务表（1 号孔为 5mL 棕色润洗液瓶）。
-- [`1.0.ipynb`](./1.0.ipynb)：Jupyter Notebook 交互调试（蠕动泵单测 / 转盘独立演示 / 双电机联合分液）。
-- [`cc牌回转寿司_双电机系统总览.html`](./cc牌回转寿司_双电机系统总览.html)：Three.js 真实 3D 运行仿真与 2D 接线原理图。
-- [`cc牌回转寿司_离线3D版.html`](./cc牌回转寿司_离线3D版.html)：零外部依赖离线 Canvas 3D 备用版。
+---
 
-## 快速部署到 Vercel
+## 核心特性
 
-1. 在 [vercel.com](https://vercel.com) 导入本仓库；
-2. 将 **Root Directory** 设置为 `web`，其余构建命令留空；
-3. 部署后在 **Settings → Domains** 绑定 `sushi.vagano.cn`（`CNAME -> cname.vercel-dns.com`），即可通过 HTTPS + Chrome/Edge 的 Web Serial API 直接操控双电机。
+- **双闭环步进精准协同**：
+  - `ID=1` 润泽流体 42 蠕动泵（`360°/圈`），无接触洁净定量移液；
+  - `ID=2` DLE42 `10:1` 减速机 + **12 孔 / 10 孔**双层转盘（`30°/孔` 或 `36°/孔` 自由切换），`0x3A` 闭环到位轮询防洒液。
+- **多液体密度补偿标定与统计**：
+  - 内置 5 套液体配方库（实验室自来水/纯水、无水乙醇、高黏度液、0.5M 氯化钠溶液、自定义试剂 B），按 $revs_{\text{新}} = revs_{\text{旧}} \times \rho / m$ 自动迭代修正；
+  - 标定历史自动持久化，实时统计样本均值、平均相对误差与重复性 **RSD**，支持 **CSV / JSON** 跨端一键导入导出；
+  - 万分之一分析天平实测 `1.0 mL` 定量分液：自来水（`360°/s`）平均相对误差 **`-0.03%`**、**RSD `0.10%`**；`0.5M 氯化钠溶液`（$\rho = 1.0195\ \text{g/mL}$）平均相对误差 **`+0.02%`**、**RSD `0.42%`**。
+- **灵活批量分液编排**：
+  - 支持 CSV 导入导出与 7 种常用实验填充算法（统一等量、等差递增/递减、等比梯度、三平行分组、翻转顺序、全部清零）。
+- **统一 Material-3 双主题与可追溯日志**：
+  - 日间 / 夜间双主题实时联动（含 3D 仿真画布），原始 Modbus-RTU `TX/RX` 报文支持带首条指令时间戳后缀自动导出。
+
+---
+
+## 仓库目录结构
+
+```text
+sushi-dispenser/
+├── 00_项目审查说明.txt                    # 项目概览与快速审阅指引
+├── 01_用户操作手册.docx                   # V1.2 用户操作手册（网页版 & 本地 EXE）
+├── 02_环序滴注台_分步调试与演示.ipynb      # Jupyter 分步调试与演示脚本
+├── 2026-12-19_蠕动泵称重标定报告.docx      # 称重标定实验报告
+├── 演示数据/                              # 可直接导入软件的 CSV / JSON 演示数据
+├── release/                              # Windows 桌面免安装 EXE（全能版 / 精简版）
+├── web/                                  # Web Serial 网页控制台 + Three.js 3D/2D 仿真
+├── sushi/                                # Python 底层驱动、桌面端源码与配置模板
+└── vercel.json                           # Vercel 部署与 Web Serial 权限配置
+```
+
+---
+
+## 快速开始
+
+- **方式一（推荐）**：电脑版 Chrome / Edge 打开 https://sushi-dispenser.vagano.cn/ （无硬件保持勾选「模拟演示」即可体验）。
+- **方式二（Windows 离线 EXE）**：下载并双击 `release/环序滴注台(回转寿司)_全能版.exe` 或 `精简版.exe`。
+- **方式三（Python 源码）**：
+  ```bash
+  python sushi/app/gui_pro.py   # 全能版桌面控制台（零第三方依赖）
+  ```
